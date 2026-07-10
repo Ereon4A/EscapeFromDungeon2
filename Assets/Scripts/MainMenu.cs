@@ -5,6 +5,8 @@ using UnityEngine.UI; // Обов'язково додаємо для роботи з компонентом Button
 public class MainMenu : MonoBehaviour
 {
     public Button continueButton; // Посилання на кнопку "Продовжити"
+    public GameObject mainMenuPanel;
+    public GameObject settingsPanel;
 
     private void Start()
     {
@@ -61,5 +63,17 @@ public class MainMenu : MonoBehaviour
         #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
         #endif
+    }
+
+    public void OpenSettings()
+    {
+        mainMenuPanel.SetActive(false);
+        settingsPanel.SetActive(true);
+    }
+
+    public void CloseSettings()
+    {
+        mainMenuPanel.SetActive(true);
+        settingsPanel.SetActive(false);
     }
 }

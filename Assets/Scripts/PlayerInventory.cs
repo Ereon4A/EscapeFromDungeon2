@@ -4,17 +4,17 @@ using UnityEngine.UI; // Обов'язково додаємо для роботи зі Слайдером
 
 public class PlayerInventory : MonoBehaviour
 {
-    [Header("Інвентар")]
+    [Header("Inventory")]
     static public int batteries = 0;
     static public int adrenaline = 0;
     static public bool hasMap = false;
 
-    [Header("UI Елементи")]
+    [Header("UI Elements")]
     public TextMeshProUGUI messageText;
     public TextMeshProUGUI inventoryText;
     public GameObject mapPanel;
 
-    [Header("Ліхтарик")]
+    [Header("Flashlight")]
     public Light flashlight; // Посилання на сам прожектор
     public Slider batterySlider; // Повзунок заряду на екрані
     public float maxBattery = 100f; // Максимальний заряд
@@ -101,7 +101,7 @@ public class PlayerInventory : MonoBehaviour
             batteries--;
             currentBattery = maxBattery;
             flashlight.enabled = true; // Примусово вмикаємо після заміни батарейки
-            ShowMessage("Батарейку замінено!");
+            ShowMessage("Flashlight charged!");
             UpdateInventoryUI();
         }
 
@@ -137,15 +137,15 @@ public class PlayerInventory : MonoBehaviour
     {
         adrenaline--;
         UpdateInventoryUI();
-        ShowMessage("АДРЕНАЛІН! Швидкість збільшено!");
+        ShowMessage("ADRENALINE! Speed increased!");
         if (playerController != null) playerController.ActivateAdrenaline(2f, 5f);
     }
 
     public void AddItem(string itemType)
     {
-        if (itemType == "Map") { hasMap = true; ShowMessage("Ви знайшли Карту Лабіринту! ('M' щоб відкрити)"); }
-        else if (itemType == "Battery") { batteries++; ShowMessage("Ви знайшли Батарейку! ('R' щоб зарядити ліхтарик)"); }
-        else if (itemType == "Adrenaline") { adrenaline++; ShowMessage("Ви знайшли Адреналін! ('Q' для ривка)"); }
+        if (itemType == "Map") { hasMap = true; ShowMessage("You found the dungeon map! ('M' to open)"); }
+        else if (itemType == "Battery") { batteries++; ShowMessage("You found a Battery! ('R' to charge the flashlight)"); }
+        else if (itemType == "Adrenaline") { adrenaline++; ShowMessage("You found Adrenaline! ('Q' to use)"); }
         UpdateInventoryUI();
     }
 
@@ -158,8 +158,8 @@ public class PlayerInventory : MonoBehaviour
     {
         if (inventoryText != null)
         {
-            string mapStatus = hasMap ? "Є" : "Немає";
-            inventoryText.text = $"Батарейки: {batteries} \nАдреналін: {adrenaline} \nКарта: {mapStatus}";
+            string mapStatus = hasMap ? "Yes" : "No";
+            inventoryText.text = $"Batteries: {batteries} \nAdrenaline: {adrenaline} \nMap: {mapStatus}";
         }
     }
 }

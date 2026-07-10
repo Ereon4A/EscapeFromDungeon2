@@ -27,7 +27,8 @@ public class ExitInteract : MonoBehaviour
                 {
                     GameManager.Instance.SaveGameProgress();
                 }
-
+                PlayerInventory.hasMap = false;
+                PlayerPrefs.SetInt("SavedHasMap", 0);
                 // Твій старий код завантаження сцени (наприклад: SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);)
                 SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
             }

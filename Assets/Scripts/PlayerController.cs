@@ -55,9 +55,11 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
+        float currentSensitivity = PlayerPrefs.GetFloat("MouseSensitivity", 100f);
+
         // 1. Обертання камери (Миша)
-        float mouseX = Input.GetAxis("Mouse X") * mouseSensitivity;
-        float mouseY = Input.GetAxis("Mouse Y") * mouseSensitivity;
+        float mouseX = Input.GetAxis("Mouse X") * currentSensitivity * Time.deltaTime;
+        float mouseY = Input.GetAxis("Mouse Y") * currentSensitivity * Time.deltaTime;
 
         xRotation -= mouseY;
         xRotation = Mathf.Clamp(xRotation, -90f, 90f);

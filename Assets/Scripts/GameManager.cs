@@ -82,6 +82,10 @@ public class GameManager : MonoBehaviour
         if (gameOverPanel != null) gameOverPanel.SetActive(true);
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+        PlayerInventory.batteries = 0;
+        PlayerInventory.adrenaline = 0;
+        PlayerInventory.hasMap = false;
+        PlayerPrefs.DeleteAll();
     }
 
     public void RestartGame()
@@ -91,6 +95,10 @@ public class GameManager : MonoBehaviour
         if (UnityEngine.EventSystems.EventSystem.current != null)
             UnityEngine.EventSystems.EventSystem.current.enabled = false;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        PlayerInventory.batteries = 0;
+        PlayerInventory.adrenaline = 0;
+        PlayerInventory.hasMap = false;
+        PlayerPrefs.DeleteAll();
     }
 
     public void LoadMainMenu()

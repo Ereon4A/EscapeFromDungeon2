@@ -19,6 +19,11 @@ public class CaveGenerator : MonoBehaviour
     [Range(0, 100)]
     public int randomFillPercent = 45; // Відсоток початкового заповнення стінами
 
+    [Header("Декорації")]
+    public GameObject[] decorPrefabs; // Масив для різних префабів (бочки, каміння тощо)
+    [Range(0, 100)]
+    public int decorChance = 5; // Шанс появи декору на одній вільній клітинці (5% зазвичай достатньо)
+
 
     private int[,] map;
     private NavMeshSurface navMeshSurface;
@@ -48,6 +53,7 @@ public class CaveGenerator : MonoBehaviour
             navMeshSurface.BuildNavMesh();
         PlaceExitAndPlayer();
         PlaceChests();
+        PlaceDecor();
     }
 
     void RandomFillMap()
@@ -427,6 +433,42 @@ public class CaveGenerator : MonoBehaviour
 
             // Додаємо цю скриньку до списку зайнятих точок, щоб наступні скриньки її оминали
             occupiedPoints.Add(bestChestLocation);
+        }
+    }
+
+    void PlaceDecor()
+    {
+        if (decorPrefabs == null || decorPrefabs.Length == 0) return;
+
+        for (int x = 0; x < width; x++)
+        {
+            for (int y = 0; y < height; y++)
+            {
+                Vector2Int currentTile = new Vector2Int(x, y);
+
+                if (map[x, y] == 0 && !occupiedPoints.Contains(currentTile))
+                {
+                    if (Random.Range(0, 100) < decorChance)
+                    {
+                        GameObject randomDecor = decorPrefabs[Random.Range(0, decorPrefabs.Length)];
+
+                        // Ставимо рівно на підлогу (Y = 0f)
+                        Vector3 spawnPos = new Vector3(-width / 2 + x, 0f, -height / 2 + y);
+
+                        // Спавнимо з ОРИГІНАЛЬНИМ поворотом префабу, щоб вони стояли рівно
+                        GameObject spawnedDecor = Instantiate(randomDecor, spawnPos, randomDecor.transform.rotation, this.transform);
+
+                        // Додаємо випадковий поворот ТІЛЬКИ по вертикальній осі (Y), відносно світу
+                        spawnedDecor.transform.Rotate(0, Random.Range(0f, 360f), 0, Space.World);
+
+                        // Робимо гриби випадкового розміру (від 30% до 60% від оригіналу) для реалістичності
+                        float randomScale = Random.Range(0.3f, 0.6f);
+                        spawnedDecor.transform.localScale = spawnedDecor.transform.localScale * randomScale;
+
+                        occupiedPoints.Add(currentTile);
+                    }
+                }
+            }
         }
     }
 }
