@@ -7,22 +7,22 @@ public class CaveGenerator : MonoBehaviour
     public static int currentFloor = 100;
     public int width = 50;
     public int height = 50;
-    public int wallHeight = 4; // Висота стін
-    public GameObject floorPrefab; // Префаб для підлоги (може бути такий самий Cube)
-    public GameObject wallPrefab; // Сюди в Інспекторі перетягни префаб стіни
-    public GameObject roofPrefab; // Префаб для стелі
+    public int wallHeight = 4; // Wall height
+    public GameObject floorPrefab; // Floor prefab (can be the same Cube)
+    public GameObject wallPrefab; // Drag the wall prefab here in the Inspector
+    public GameObject roofPrefab; // Ceiling prefab
     public GameObject player;
     public GameObject exitPrefab;
-    public GameObject chestPrefab; // Сюди закинемо префаб скриньки
+    public GameObject chestPrefab; // Chest prefab
     public int numberOfChests = 4;
 
     [Range(0, 100)]
-    public int randomFillPercent = 45; // Відсоток початкового заповнення стінами
+    public int randomFillPercent = 45; // Initial wall fill percentage
 
-    [Header("Декорації")]
-    public GameObject[] decorPrefabs; // Масив для різних префабів (бочки, каміння тощо)
+    [Header("Decorations")]
+    public GameObject[] decorPrefabs; // Different decor prefabs (barrels, rocks, etc.)
     [Range(0, 100)]
-    public int decorChance = 5; // Шанс появи декору на одній вільній клітинці (5% зазвичай достатньо)
+    public int decorChance = 5; // Chance of decor on a free tile (5% is usually enough)
 
 
     private int[,] map;
@@ -31,7 +31,7 @@ public class CaveGenerator : MonoBehaviour
 
     void Start()
     {
-        Debug.Log("Ласкаво просимо на " + currentFloor + " поверх!");
+        Debug.Log("Welcome to floor " + currentFloor + "!");
         navMeshSurface = GetComponent<NavMeshSurface>();
         GenerateMap();
     }
@@ -41,7 +41,7 @@ public class CaveGenerator : MonoBehaviour
         map = new int[width, height];
         RandomFillMap();
 
-        // Робимо кілька ітерацій згладжування для формування печер
+        // Run several smoothing iterations to form caves
         for (int i = 0; i < 5; i++)
         {
             SmoothMap();
@@ -58,13 +58,13 @@ public class CaveGenerator : MonoBehaviour
 
     void RandomFillMap()
     {
-        // Використовуємо псевдовипадкові числа. 
-        // Для кращих результатів тут часто використовують Seed (зерно генерації)
+        // Uses pseudo-random numbers.
+        // A seed is usually used here for reproducible results
         for (int x = 0; x < width; x++)
         {
             for (int y = 0; y < height; y++)
             {
-                // Завжди робимо краї карти стінами, щоб гравець не випав за межі
+                // Map borders are always walls so the player cannot fall out
                 if (x == 0 || x == width - 1 || y == 0 || y == height - 1)
                 {
                     map[x, y] = 1;
@@ -84,17 +84,17 @@ public class CaveGenerator : MonoBehaviour
         {
             for (int neighbourY = gridY - 1; neighbourY <= gridY + 1; neighbourY++)
             {
-                // Перевірка, щоб не вийти за межі масиву
+                // Stay inside the array bounds
                 if (neighbourX >= 0 && neighbourX < width && neighbourY >= 0 && neighbourY < height)
                 {
-                    if (neighbourX != gridX || neighbourY != gridY) // Не рахуємо саму себе
+                    if (neighbourX != gridX || neighbourY != gridY) // Skip the tile itself
                     {
                         wallCount += map[neighbourX, neighbourY];
                     }
                 }
                 else
                 {
-                    wallCount++; // За межами карти вважаємо, що там суцільна стіна
+                    wallCount++; // Outside the map counts as solid wall
                 }
             }
         }
@@ -103,7 +103,7 @@ public class CaveGenerator : MonoBehaviour
 
     void SmoothMap()
     {
-        // Створюємо тимчасовий масив для результатів цієї ітерації
+        // Temporary array for this iteration's result
         int[,] newMap = new int[width, height];
 
         for (int x = 0; x < width; x++)
@@ -112,26 +112,26 @@ public class CaveGenerator : MonoBehaviour
             {
                 int neighbourWallTiles = GetSurroundingWallCount(x, y);
 
-                // Правила клітинного автомата
+                // Cellular automaton rules
                 if (neighbourWallTiles > 4)
-                    newMap[x, y] = 1; // Якщо навколо багато стін - стаємо стіною
+                    newMap[x, y] = 1; // Many walls around - become a wall
                 else if (neighbourWallTiles < 4)
-                    newMap[x, y] = 0; // Якщо навколо просторо - стаємо порожнечею
+                    newMap[x, y] = 0; // Open space around - become empty
                 else
-                    newMap[x, y] = map[x, y]; // Залишаємось без змін
+                    newMap[x, y] = map[x, y]; // Stay unchanged
             }
         }
-        map = newMap; // Оновлюємо основний масив
+        map = newMap; // Replace the main array
     }
 
     void ProcessRooms()
     {
-        List<List<Vector2Int>> roomRegions = GetRegions(0); // Шукаємо всі регіони порожнеч (0)
+        List<List<Vector2Int>> roomRegions = GetRegions(0); // Find all empty regions (0)
 
         int survivingRoomSizeThreshold = 0;
         List<Vector2Int> largestRoom = new List<Vector2Int>();
 
-        // 1. Знаходимо найбільшу кімнату
+        // 1. Find the largest room
         foreach (List<Vector2Int> roomRegion in roomRegions)
         {
             if (roomRegion.Count > survivingRoomSizeThreshold)
@@ -141,7 +141,7 @@ public class CaveGenerator : MonoBehaviour
             }
         }
 
-        // 2. Всі інші (менші) кімнати перетворюємо на стіни
+        // 2. Turn all other (smaller) rooms into walls
         foreach (List<Vector2Int> roomRegion in roomRegions)
         {
             if (roomRegion != largestRoom)
@@ -154,7 +154,7 @@ public class CaveGenerator : MonoBehaviour
         }
     }
 
-    // Метод пошуку всіх відокремлених зон
+    // Finds all separate regions
     List<List<Vector2Int>> GetRegions(int tileType)
     {
         List<List<Vector2Int>> regions = new List<List<Vector2Int>>();
@@ -171,7 +171,7 @@ public class CaveGenerator : MonoBehaviour
 
                     foreach (Vector2Int tile in newRegion)
                     {
-                        mapFlags[tile.x, tile.y] = 1; // Відмічаємо, що ми тут вже були
+                        mapFlags[tile.x, tile.y] = 1; // Mark as visited
                     }
                 }
             }
@@ -179,7 +179,7 @@ public class CaveGenerator : MonoBehaviour
         return regions;
     }
 
-    // Алгоритм заливки (Flood Fill) для однієї зони
+    // Flood fill for a single region
     List<Vector2Int> GetRegionTiles(int startX, int startY)
     {
         List<Vector2Int> tiles = new List<Vector2Int>();
@@ -199,7 +199,7 @@ public class CaveGenerator : MonoBehaviour
             {
                 for (int y = tile.y - 1; y <= tile.y + 1; y++)
                 {
-                    // Перевіряємо сусідів тільки по горизонталі і вертикалі (щоб не було проходів по діагоналі)
+                    // Check only horizontal/vertical neighbours (no diagonal passages)
                     if (x >= 0 && x < width && y >= 0 && y < height && (y == tile.y || x == tile.x))
                     {
                         if (mapFlags[x, y] == 0 && map[x, y] == tileType)
@@ -220,28 +220,28 @@ public class CaveGenerator : MonoBehaviour
         {
             for (int y = 0; y < height; y++)
             {
-                // Базова позиція по X та Z
+                // Base position on X and Z
                 Vector3 position = new Vector3(-width / 2 + x, 0, -height / 2 + y);
 
-                if (map[x, y] == 1) // Якщо це стіна
+                if (map[x, y] == 1) // Wall
                 {
-                    // Піднімаємо стіну, щоб її низ був на рівні 0
+                    // Raise the wall so its bottom is at 0
                     position.y = wallHeight / 2f;
                     GameObject wall = Instantiate(wallPrefab, position, Quaternion.identity, this.transform);
-                    // Розтягуємо стіну по висоті (вісь Y)
+                    // Stretch the wall vertically (Y axis)
                     wall.transform.localScale = new Vector3(1, wallHeight, 1);
                 }
-                else // Якщо це порожнеча (0) - ставимо підлогу ТА стелю
+                else // Empty (0) - place floor AND ceiling
                 {
-                    // 1. Ставимо підлогу
-                    position.y = -0.5f; // Опускаємо підлогу трохи нижче
+                    // 1. Place the floor
+                    position.y = -0.5f; // Lower the floor slightly
                     Instantiate(floorPrefab, position, Quaternion.identity, this.transform);
 
-                    // 2. Ставимо стелю
+                    // 2. Place the ceiling
                     if (roofPrefab != null)
                     {
-                        position.y = wallHeight; // Піднімаємо на самий верх стін
-                        // Якщо стеля буде занизькою або зависокою, спробуй: position.y = wallHeight - 0.5f;
+                        position.y = wallHeight; // Raise to the top of the walls
+                        // If the ceiling is too low or high, try: position.y = wallHeight - 0.5f;
                         Instantiate(roofPrefab, position, Quaternion.identity, this.transform);
                     }
                 }
@@ -253,7 +253,7 @@ public class CaveGenerator : MonoBehaviour
     {
         if (player == null || exitPrefab == null) return;
 
-        // 1. Збираємо всі вільні клітинки
+        // 1. Collect all free tiles
         List<Vector2Int> floorTiles = new List<Vector2Int>();
         for (int x = 0; x < width; x++)
         {
@@ -265,20 +265,20 @@ public class CaveGenerator : MonoBehaviour
 
         if (floorTiles.Count == 0) return;
 
-        // 2. Алгоритм "Діаметр графа" (Подвійний BFS)
+        // 2. "Graph diameter" algorithm (double BFS)
         Vector2Int randomStart = floorTiles[Random.Range(0, floorTiles.Count)];
 
-        // Пускаємо першу хвилю: знаходимо перший край лабіринту (Вихід)
+        // First wave: find one end of the maze (exit)
         Vector2Int exitTile = FindFurthestTile(randomStart);
 
-        // Пускаємо другу хвилю від Виходу: знаходимо АБСОЛЮТНО протилежний край (Гравець)
+        // Second wave from the exit: find the farthest opposite end (player)
         Vector2Int playerTile = FindFurthestTile(exitTile);
 
-        // 3. Ставимо Вихід (Y = 0f, щоб не провалювався)
+        // 3. Place the exit (Y = 0f so it does not fall through)
         Vector3 exitPos = new Vector3(-width / 2 + exitTile.x, 0f, -height / 2 + exitTile.y);
         Instantiate(exitPrefab, exitPos, Quaternion.identity);
 
-        // 4. Телепортуємо Гравця
+        // 4. Teleport the player
         Vector3 playerPos = new Vector3(-width / 2 + playerTile.x, 1f, -height / 2 + playerTile.y);
 
         CharacterController cc = player.GetComponent<CharacterController>();
@@ -298,7 +298,7 @@ public class CaveGenerator : MonoBehaviour
         int[,] distances = new int[width, height];
         for (int x = 0; x < width; x++)
             for (int y = 0; y < height; y++)
-                distances[x, y] = -1; // -1 означає незвідану територію
+                distances[x, y] = -1; // -1 means unexplored
 
         Queue<Vector2Int> queue = new Queue<Vector2Int>();
         queue.Enqueue(startTile);
@@ -344,7 +344,7 @@ public class CaveGenerator : MonoBehaviour
 
         for (int i = 0; i < numberOfChests; i++)
         {
-            // Масив для збереження відстаней
+            // Distance map
             int[,] distances = new int[width, height];
             for (int x = 0; x < width; x++)
                 for (int y = 0; y < height; y++)
@@ -352,7 +352,7 @@ public class CaveGenerator : MonoBehaviour
 
             Queue<Vector2Int> queue = new Queue<Vector2Int>();
 
-            // МУЛЬТИСТАРТ: Додаємо всі зайняті точки (Гравець, Вихід і вже створені скриньки)
+            // Multi-source BFS: start from all occupied points (player, exit, chests placed so far)
             foreach (Vector2Int point in occupiedPoints)
             {
                 queue.Enqueue(point);
@@ -362,7 +362,7 @@ public class CaveGenerator : MonoBehaviour
             Vector2Int bestChestLocation = occupiedPoints[0];
             int maxDist = 0;
 
-            // Запускаємо хвилі одночасно з усіх точок
+            // Expand waves from all points at once
             while (queue.Count > 0)
             {
                 Vector2Int current = queue.Dequeue();
@@ -386,52 +386,52 @@ public class CaveGenerator : MonoBehaviour
                 }
             }
 
-            // Рахуємо реальні координати (Y = 0.5f для підлоги)
+            // World position (Y = 0.5f above the floor)
             Vector3 chestPos = new Vector3(-width / 2 + bestChestLocation.x, 0.5f, -height / 2 + bestChestLocation.y);
 
             int cx = bestChestLocation.x;
             int cy = bestChestLocation.y;
 
-            // 1. Рахуємо вплив стін: ВЕКТОР МАЄ ВКАЗУВАТИ У СТІНУ (в кут)
+            // 1. Sum adjacent walls: the vector must point INTO the wall (corner)
             Vector3 cumulativeWallInfluence = Vector3.zero;
             int wallCount = 0;
 
-            if (cy < height - 1 && map[cx, cy + 1] == 1) // Стіна ЗВЕРХУ (Z+)
+            if (cy < height - 1 && map[cx, cy + 1] == 1) // Wall above (Z+)
             {
-                cumulativeWallInfluence += Vector3.forward; // Напрямок У СТІНУ (Z+)
+                cumulativeWallInfluence += Vector3.forward; // Towards the wall (Z+)
                 wallCount++;
             }
-            if (cy > 0 && map[cx, cy - 1] == 1) // Стіна ЗНИЗУ (Z-)
+            if (cy > 0 && map[cx, cy - 1] == 1) // Wall below (Z-)
             {
-                cumulativeWallInfluence += Vector3.back; // Напрямок У СТІНУ (Z-)
+                cumulativeWallInfluence += Vector3.back; // Towards the wall (Z-)
                 wallCount++;
             }
-            if (cx > 0 && map[cx - 1, cy] == 1) // Стіна ЗЛІВА (X-)
+            if (cx > 0 && map[cx - 1, cy] == 1) // Wall on the left (X-)
             {
-                cumulativeWallInfluence += Vector3.left; // Напрямок У СТІНУ (X-)
+                cumulativeWallInfluence += Vector3.left; // Towards the wall (X-)
                 wallCount++;
             }
-            if (cx < width - 1 && map[cx + 1, cy] == 1) // Стіна СПРАВА (X+)
+            if (cx < width - 1 && map[cx + 1, cy] == 1) // Wall on the right (X+)
             {
-                cumulativeWallInfluence += Vector3.right; // Напрямок У СТІНУ (X+)
+                cumulativeWallInfluence += Vector3.right; // Towards the wall (X+)
                 wallCount++;
             }
 
-            // За замовчуванням дивимося вперед
+            // Face forward by default
             Quaternion chestRot = Quaternion.identity;
 
             if (wallCount > 0)
             {
-                // Ми змусимо вісь Forward (+Z) скриньки дивитися В СТІНУ (в кут).
-                // Оскільки модель "задом наперед", її замок (на -Z осі) дивитиметься в кімнату, до тебе.
+                // Point the chest's forward (+Z) axis INTO the wall (corner).
+                // The model is authored backwards, so its lock (on -Z) faces into the room.
                 chestRot = Quaternion.LookRotation(cumulativeWallInfluence.normalized);
                 chestPos = chestPos - (cumulativeWallInfluence.normalized * 0.4f);
             }
 
-            // Ставимо скриньку з правильним поворотом
+            // Spawn the chest with the computed rotation
             Instantiate(chestPrefab, chestPos, chestRot);
 
-            // Додаємо цю скриньку до списку зайнятих точок, щоб наступні скриньки її оминали
+            // Mark this chest as occupied so the next chests keep away from it
             occupiedPoints.Add(bestChestLocation);
         }
     }
@@ -452,16 +452,16 @@ public class CaveGenerator : MonoBehaviour
                     {
                         GameObject randomDecor = decorPrefabs[Random.Range(0, decorPrefabs.Length)];
 
-                        // Ставимо рівно на підлогу (Y = 0f)
+                        // Place directly on the floor (Y = 0f)
                         Vector3 spawnPos = new Vector3(-width / 2 + x, 0f, -height / 2 + y);
 
-                        // Спавнимо з ОРИГІНАЛЬНИМ поворотом префабу, щоб вони стояли рівно
+                        // Spawn with the prefab's original rotation so it stands upright
                         GameObject spawnedDecor = Instantiate(randomDecor, spawnPos, randomDecor.transform.rotation, this.transform);
 
-                        // Додаємо випадковий поворот ТІЛЬКИ по вертикальній осі (Y), відносно світу
+                        // Random rotation around the world Y axis only
                         spawnedDecor.transform.Rotate(0, Random.Range(0f, 360f), 0, Space.World);
 
-                        // Робимо гриби випадкового розміру (від 30% до 60% від оригіналу) для реалістичності
+                        // Random size (30% to 60% of the original) for variety
                         float randomScale = Random.Range(0.3f, 0.6f);
                         spawnedDecor.transform.localScale = spawnedDecor.transform.localScale * randomScale;
 

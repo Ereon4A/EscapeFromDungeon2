@@ -1,24 +1,24 @@
 using UnityEngine;
-using UnityEngine.UI; // Додано для роботи зі слайдером
+using UnityEngine.UI;
 
 [RequireComponent(typeof(CharacterController))]
 public class PlayerController : MonoBehaviour
 {
-    [Header("Налаштування руху")]
+    [Header("Movement Settings")]
     public float walkSpeed = 3f;
     public float runSpeed = 6f;
     public float mouseSensitivity = 2f;
     private float currentSpeed;
 
-    [Header("Стаміна (Витривалість)")]
-    public Slider staminaSlider; // Повзунок на екрані
+    [Header("Stamina")]
+    public Slider staminaSlider; // HUD slider
     public float maxStamina = 100f;
-    public float staminaDrainRate = 20f; // Як швидко витрачається (вистачить на 5 сек бігу)
-    public float staminaRegenRate = 15f; // Як швидко відновлюється
+    public float staminaDrainRate = 20f; // Drain per second (enough for 5 s of running)
+    public float staminaRegenRate = 15f; // Regeneration per second
     private float currentStamina;
-    private bool isExhausted = false; // Чи захекався гравець
+    private bool isExhausted = false; // Out of breath
 
-    [Header("Звуки кроків")]
+    [Header("Footstep Sounds")]
     public AudioSource audioSource;
     public AudioClip[] footstepSounds;
     private float nextFootstepTime;
@@ -57,7 +57,7 @@ public class PlayerController : MonoBehaviour
     {
         float currentSensitivity = PlayerPrefs.GetFloat("MouseSensitivity", 100f);
 
-        // 1. Обертання камери (Миша)
+        // 1. Camera look (mouse)
         float mouseX = Input.GetAxis("Mouse X") * currentSensitivity * Time.deltaTime;
         float mouseY = Input.GetAxis("Mouse Y") * currentSensitivity * Time.deltaTime;
 
@@ -67,16 +67,16 @@ public class PlayerController : MonoBehaviour
         playerCamera.transform.localRotation = Quaternion.Euler(xRotation, 0f, 0f);
         transform.Rotate(Vector3.up * mouseX);
 
-        // 2. Отримуємо значення кнопок руху (WASD)
+        // 2. Movement input (WASD)
         float x = Input.GetAxis("Horizontal");
         float z = Input.GetAxis("Vertical");
         bool isMoving = (x != 0 || z != 0);
 
-        // --- ЛОГІКА СТАМІНИ ТА БІГУ ---
+        // --- Stamina and running ---
         bool tryToRun = Input.GetKey(KeyCode.LeftShift);
         bool isRunning = false;
 
-        // Біжимо, якщо натиснутий Shift, ми рухаємось, не захекались і нема адреналіну
+        // Run while Shift is held, moving, not exhausted and no adrenaline
         if (tryToRun && isMoving && !isExhausted && !isAdrenalineActive)
         {
             isRunning = true;
@@ -85,18 +85,18 @@ public class PlayerController : MonoBehaviour
             if (currentStamina <= 0)
             {
                 currentStamina = 0;
-                isExhausted = true; // Захекалися, біг вимикається
+                isExhausted = true; // Exhausted: running disabled
             }
         }
         else
         {
-            // Відновлення стаміни (коли йдемо або стоїмо)
+            // Regenerate stamina (walking or standing)
             if (currentStamina < maxStamina)
             {
                 currentStamina += staminaRegenRate * Time.deltaTime;
                 if (currentStamina >= maxStamina) currentStamina = maxStamina;
 
-                // Можна знову бігти, коли відновилося хоча б 20%
+                // Can run again after recovering at least 20%
                 if (currentStamina > maxStamina * 0.2f)
                 {
                     isExhausted = false;
@@ -104,27 +104,27 @@ public class PlayerController : MonoBehaviour
             }
         }
 
-        // Оновлюємо слайдер
+        // Update the slider
         if (staminaSlider != null) staminaSlider.value = currentStamina;
 
-        // Встановлюємо швидкість та затримку кроків
+        // Set speed and footstep delay
         if (!isAdrenalineActive)
         {
             currentSpeed = isRunning ? runSpeed : walkSpeed;
         }
         currentStepDelay = isRunning ? runStepDelay : walkStepDelay;
 
-        // 3. Рух
+        // 3. Movement
         Vector3 move = transform.right * x + transform.forward * z;
-        move.y = -2f; // Гравітація
+        move.y = -2f; // Gravity
 
         controller.Move(move * currentSpeed * Time.deltaTime);
 
-        // Анімація
+        // Animation
         float moveAmount = new Vector2(x, z).magnitude;
         if (animator != null) animator.SetFloat("Speed", moveAmount);
 
-        // Звуки кроків
+        // Footsteps
         if (isMoving && Time.time > nextFootstepTime)
         {
             PlayFootstep();

@@ -2,33 +2,33 @@ using UnityEngine;
 
 public class ChestInteract : MonoBehaviour
 {
-    [Header("Візуал скриньки")]
+    [Header("Chest Visuals")]
     public GameObject closedModel;
     public GameObject openModel;
 
     private bool isOpened = false;
-    private bool isPlayerNear = false; // Чи стоїть гравець у зоні скриньки?
+    private bool isPlayerNear = false; // Is the player inside the chest trigger?
 
     void Update()
     {
-        // Перевіряємо три речі: чи гравець поруч, чи скринька ще закрита, і чи натиснута кнопка E
+        // Player is near, chest is still closed and E was pressed
         if (isPlayerNear && !isOpened && Input.GetKeyDown(KeyCode.E))
         {
             OpenChest();
         }
     }
 
-    // Коли гравець ПІДХОДИТЬ до скриньки (входить у тригер)
+    // Player enters the chest trigger
     void OnTriggerEnter(Collider other)
     {
-        // ВАЖЛИВО: Переконайся, що твій об'єкт гравця має Tag "Player" в Інспекторі!
+        // The player object must have the "Player" tag
         if (other.CompareTag("Player"))
         {
             isPlayerNear = true;
         }
     }
 
-    // Коли гравець ВІДХОДИТЬ від скриньки (виходить з тригера)
+    // Player leaves the chest trigger
     void OnTriggerExit(Collider other)
     {
         if (other.CompareTag("Player"))
@@ -37,7 +37,7 @@ public class ChestInteract : MonoBehaviour
         }
     }
 
-    // Сам процес відкриття
+    // Opens the chest and gives loot
     void OpenChest()
     {
         isOpened = true;
@@ -48,14 +48,14 @@ public class ChestInteract : MonoBehaviour
         AudioSource chestAudio = GetComponent<AudioSource>();
         if (chestAudio != null) chestAudio.Play();
 
-        // --- ВИДАЧА ЛУТУ ---
-        // Шукаємо інвентар на гравці
+        // --- Loot ---
+        // Find the player's inventory
         PlayerInventory inventory = FindFirstObjectByType<PlayerInventory>();
         if (inventory != null)
         {
-            // Розумний дроп:
-            // Якщо карти ще немає, даємо її з ймовірністю 30%.
-            // Але якщо це остання відкрита скриня, і карти досі немає - гарантовано даємо карту!
+            // Loot roll:
+            // 30% chance of the map if the player does not have it yet,
+            // 40% battery, otherwise adrenaline.
             int rand = Random.Range(0, 100);
 
             if (!PlayerInventory.hasMap && rand < 30)

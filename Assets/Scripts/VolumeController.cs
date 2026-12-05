@@ -1,31 +1,31 @@
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.Audio;
-using TMPro; // Обов'язково для Dropdown
+using TMPro;
 
 public class SettingsManager : MonoBehaviour
 {
-    [Header("Налаштування Звуку")]
+    [Header("Audio Settings")]
     public AudioMixer mainMixer;
     public Slider masterVolumeSlider;
     public Slider playerVolumeSlider;
     public Slider enemyVolumeSlider;
     public Slider environmentVolumeSlider;
 
-    [Header("Графіка та Екран")]
+    [Header("Graphics and Display")]
     public Toggle fullscreenToggle;
     public TMP_Dropdown qualityDropdown;
 
-    [Header("Яскравість")]
+    [Header("Brightness")]
     public Slider brightnessSlider;
-    public Image brightnessOverlay; // Сюди перетягнемо наш BrightnessOverlay
+    public Image brightnessOverlay; // BrightnessOverlay image
 
-    [Header("Управління")]
+    [Header("Controls")]
     public UnityEngine.UI.Slider mouseSensitivitySlider;
 
     void Start()
     {
-        // --- ЗВУК ---
+        // --- Audio ---
         if (masterVolumeSlider != null)
         {
             float savedMaster = PlayerPrefs.GetFloat("MasterVolume", 1f);
@@ -33,28 +33,27 @@ public class SettingsManager : MonoBehaviour
             masterVolumeSlider.onValueChanged.AddListener(SetMasterVolume);
         }
 
-        // (Тут твій старий код для завантаження інших слайдерів звуку)
 
-        // --- ЕКРАН ТА ГРАФІКА ---
+        // --- Display and graphics ---
         if (fullscreenToggle != null)
         {
-            // Unity сам знає, чи ми у вікні, зчитуємо це
+            // Read the current fullscreen state
             fullscreenToggle.isOn = Screen.fullScreen;
             fullscreenToggle.onValueChanged.AddListener(SetFullscreen);
         }
 
         if (qualityDropdown != null)
         {
-            // Зчитуємо поточну якість Unity
+            // Read the current quality level
             qualityDropdown.value = QualitySettings.GetQualityLevel();
             qualityDropdown.RefreshShownValue();
             qualityDropdown.onValueChanged.AddListener(SetQuality);
         }
 
-        // --- ЯСКРАВІСТЬ ---
+        // --- Brightness ---
         if (brightnessSlider != null && brightnessOverlay != null)
         {
-            // За замовчуванням 1 (максимальна яскравість)
+            // Default 1 (maximum brightness)
             float savedBrightness = PlayerPrefs.GetFloat("Brightness", 1f);
             brightnessSlider.value = savedBrightness;
             ApplyBrightness(savedBrightness);
@@ -63,22 +62,21 @@ public class SettingsManager : MonoBehaviour
 
         if (mouseSensitivitySlider != null)
         {
-            // 2.0f - це значення за замовчуванням, якщо гравець ще нічого не змінював
+            // 100 is the default when the player has not changed it
             mouseSensitivitySlider.value = PlayerPrefs.GetFloat("MouseSensitivity", 100.0f);
             mouseSensitivitySlider.onValueChanged.AddListener(SetMouseSensitivity);
         }
     }
 
-    // МЕТОДИ ДЛЯ ЗВУКУ
+    // Audio
     public void SetMasterVolume(float vol)
     {
         mainMixer.SetFloat("MasterVolume", Mathf.Log10(vol) * 20);
         PlayerPrefs.SetFloat("MasterVolume", vol);
     }
 
-    // (Тут твої старі методи для інших звуків та чутливості миші)
 
-    // МЕТОДИ ДЛЯ ЕКРАНА ТА ГРАФІКИ
+    // Display and graphics
     public void SetFullscreen(bool isFullscreen)
     {
         Screen.fullScreen = isFullscreen;
@@ -86,11 +84,11 @@ public class SettingsManager : MonoBehaviour
 
     public void SetQuality(int qualityIndex)
     {
-        // Індекси відповідають: 0 - Low, 1 - Medium, 2 - High
+        // Indices: 0 - Low, 1 - Medium, 2 - High
         QualitySettings.SetQualityLevel(qualityIndex);
     }
 
-    // МЕТОДИ ДЛЯ ЯСКРАВОСТІ
+    // Brightness
     public void SetBrightness(float value)
     {
         PlayerPrefs.SetFloat("Brightness", value);
@@ -99,7 +97,7 @@ public class SettingsManager : MonoBehaviour
 
     public void SetMouseSensitivity(float value)
     {
-        // Зберігаємо налаштування під ключем "MouseSensitivity"
+        // Saved under the "MouseSensitivity" key
         PlayerPrefs.SetFloat("MouseSensitivity", value);
     }
 
@@ -107,10 +105,10 @@ public class SettingsManager : MonoBehaviour
     {
         if (brightnessOverlay != null)
         {
-            // Беремо колір панелі
+            // Current overlay color
             Color c = brightnessOverlay.color;
-            // Якщо значення слайдера 1 (макс), альфа буде 0 (невидима).
-            // Якщо значення 0.2 (мін), альфа буде 0.8 (дуже темно).
+            // Slider 1 (max) -> alpha 0 (invisible).
+            // Slider 0.2 (min) -> alpha 0.8 (very dark).
             c.a = 1f - value;
             brightnessOverlay.color = c;
         }

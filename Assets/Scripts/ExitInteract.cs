@@ -1,20 +1,20 @@
 using UnityEngine;
-using UnityEngine.SceneManagement; // ќбов'€зкова б≥бл≥отека дл€ завантаженн€ сцен
+using UnityEngine.SceneManagement;
 
 public class ExitInteract : MonoBehaviour
 {
-    // ÷ей метод автоматично спрацьовуЇ, коли хтось входить у зону тригера
+    // Called when something enters the exit trigger
     void OnTriggerEnter(Collider other)
     {
-        // ѕерев≥р€Їмо, чи це саме √равець торкнувс€ виходу
+        // Only the player can use the exit
         if (other.CompareTag("Player"))
         {
-            // —пускаЇмос€ на поверх нижче
+            // Go one floor down
             CaveGenerator.currentFloor--;
 
             if (CaveGenerator.currentFloor <= 0)
             {
-                // якщо поверх 0 або нижче Ч це ѕ≈–≈ћќ√ј!
+                // Floor 0 or below means victory
                 if (GameManager.Instance != null)
                 {
                     GameManager.Instance.Victory();
@@ -22,14 +22,13 @@ public class ExitInteract : MonoBehaviour
             }
             else
             {
-                // якщо поверх ще не 0 Ч граЇмо дал≥, збер≥гаЇмо прогрес ≥ завантажуЇмо новий р≥вень
+                // Otherwise save progress and load the next floor
                 if (GameManager.Instance != null)
                 {
                     GameManager.Instance.SaveGameProgress();
                 }
                 PlayerInventory.hasMap = false;
                 PlayerPrefs.SetInt("SavedHasMap", 0);
-                // “в≥й старий код завантаженн€ сцени (наприклад: SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);)
                 SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
             }
         }

@@ -1,6 +1,6 @@
 using UnityEngine;
 using UnityEngine.AI;
-using UnityEngine.SceneManagement; // Додаємо для перезавантаження сцени
+using UnityEngine.SceneManagement;
 
 [RequireComponent(typeof(NavMeshAgent))]
 public class EnemyAgent : MonoBehaviour
@@ -9,27 +9,27 @@ public class EnemyAgent : MonoBehaviour
     private Animator animator;
     public Transform player;
 
-    [Header("Налаштування патрулювання")]
+    [Header("Patrol Settings")]
     public float wanderRadius = 15f;
     public float wanderTimer = 5f;
     private float timer;
 
-    [Header("Налаштування зору")]
+    [Header("Vision Settings")]
     public float sightRange = 10f;
 
-    [Header("Налаштування швидкості")]
+    [Header("Speed Settings")]
     public float walkSpeed = 1f;
     public float runSpeed = 5f;
 
-    [Header("Звуки Зомбі")]
+    [Header("Zombie Sounds")]
     public AudioSource enemyAudio;
-    public AudioClip[] growlSounds; // Масив для кількох різних звуків
+    public AudioClip[] growlSounds; // Random growl sounds
     private float soundTimer;
-    public AudioClip[] footstepSounds; // Масив кроків зомбі
-    public AudioClip chaseSound;       // Окремий гучний звук, коли помітив гравця
+    public AudioClip[] footstepSounds; // Zombie footstep sounds
+    public AudioClip chaseSound;       // Loud sound when the player is spotted
 
     private float enemyFootstepTimer = 0f;
-    private bool isChasing = false; // Щоб звук погоні грав лише один раз
+    private bool isChasing = false; // So the chase sound plays only once
 
     void Start()
     {
@@ -45,7 +45,7 @@ public class EnemyAgent : MonoBehaviour
         GoToRandomPoint();
         animator = GetComponentInChildren<Animator>();
 
-        // Запускаємо перший звук через випадковий час (від 2 до 5 секунд)
+        // First growl after a random delay (2 to 5 seconds)
         soundTimer = Random.Range(2f, 5f);
     }
 
@@ -60,12 +60,12 @@ public class EnemyAgent : MonoBehaviour
 
             float distanceToPlayer = Vector3.Distance(transform.position, player.position);
 
-            // ПЕРЕВІРКА НА СМЕРТЬ:
-            // Якщо дистанція менша за stoppingDistance (наші 2 метри) + невелика похибка
+            // Death check:
+            // Distance is within stoppingDistance (2 m) plus a small tolerance
             if (distanceToPlayer <= agent.stoppingDistance + 0.1f)
             {
                 KillPlayer();
-                return; // Зупиняємо подальшу логіку
+                return; // Stop further logic
             }
 
             if (CanSeePlayer())
@@ -77,27 +77,27 @@ public class EnemyAgent : MonoBehaviour
                 Wander();
             }
 
-            // Звуки кроків зомбі (працюють, коли він рухається)
+            // Zombie footsteps (while moving)
             if (agent.velocity.magnitude > 0.1f)
             {
                 enemyFootstepTimer -= Time.deltaTime;
                 if (enemyFootstepTimer <= 0)
                 {
-                    // Відтворюємо випадковий крок
+                    // Play a random footstep
                     if (footstepSounds.Length > 0 && enemyAudio != null)
                     {
                         int randIdx = Random.Range(0, footstepSounds.Length);
-                        // Використовуємо PlayOneShot, щоб звуки накладалися
-                        enemyAudio.PlayOneShot(footstepSounds[randIdx], 0.5f); // 0.5f - трохи тихіше за рик
+                        // PlayOneShot lets sounds overlap
+                        enemyAudio.PlayOneShot(footstepSounds[randIdx], 0.5f); // 0.5f - a bit quieter than the growl
                     }
 
-                    // Якщо біжить (chasing) - кроки частіші
+                    // Faster steps while chasing
                     enemyFootstepTimer = (agent.speed == runSpeed) ? 0.3f : 0.6f;
                 }
             }
         }
 
-        // Логіка відтворення звуків
+        // Random growl timer
         if (soundTimer > 0)
         {
             soundTimer -= Time.deltaTime;
@@ -105,34 +105,34 @@ public class EnemyAgent : MonoBehaviour
         else
         {
             PlayRandomGrowl();
-            // Наступний звук через 4-8 секунд
+            // Next growl in 4-8 seconds
             soundTimer = Random.Range(4f, 8f);
         }
 
-        // --- ЛОГІКА ПРИГЛУШЕННЯ ЗВУКУ ЗА СТІНАМИ ---
+        // --- Muffle sound behind walls ---
         if (enemyAudio != null && player != null)
         {
             float distanceToPlayerForAudio = Vector3.Distance(transform.position, player.position);
 
-            // Якщо гравець взагалі в зоні чутності
+            // Player is within hearing range
             if (distanceToPlayerForAudio <= enemyAudio.maxDistance)
             {
-                // Напрямок від зомбі до гравця (трохи піднятий, щоб не битися об підлогу)
+                // Direction from zombie to player (raised to avoid hitting the floor)
                 Vector3 startPos = transform.position + Vector3.up * 1f;
                 Vector3 targetPos = player.position + Vector3.up * 1f;
                 Vector3 dirToPlayer = targetPos - startPos;
 
-                // Пускаємо промінь
+                // Raycast
                 if (Physics.Raycast(startPos, dirToPlayer, out RaycastHit hit, distanceToPlayerForAudio))
                 {
-                    // Якщо промінь вдарився НЕ в гравця (значить, там стіна)
+                    // Ray hit something other than the player (a wall)
                     if (!hit.transform.CompareTag("Player"))
                     {
-                        enemyAudio.volume = 0.2f; // Робимо звук тихим і глухим (20% від гучності)
+                        enemyAudio.volume = 0.2f; // Muffled: 20% volume
                     }
                     else
                     {
-                        enemyAudio.volume = 1f; // Пряма видимість - повна гучність
+                        enemyAudio.volume = 1f; // Line of sight: full volume
                     }
                 }
             }
@@ -141,16 +141,15 @@ public class EnemyAgent : MonoBehaviour
 
     void KillPlayer()
     {
-        Debug.Log("ГНОМ ТЕБЕ ВПІЙМАВ! ПРОГРЕС ВТРАЧЕНО.");
+        Debug.Log("The enemy caught you! Progress lost.");
 
-        // Викликаємо екран смерті через GameManager
+        // Show the game over screen via GameManager
         if (GameManager.Instance != null)
         {
             GameManager.Instance.GameOver();
         }
     }
 
-    // Решта методів (CanSeePlayer, ChasePlayer, Wander, GoToRandomPoint) залишаються без змін
     bool CanSeePlayer()
     {
         Vector3 startPos = transform.position + Vector3.up * 0.5f;
@@ -166,13 +165,13 @@ public class EnemyAgent : MonoBehaviour
 
     void ChasePlayer()
     {
-        // Якщо тільки-но помітив (до цього не гнався)
+        // Just spotted the player (was not chasing before)
         if (!isChasing)
         {
             isChasing = true;
             if (enemyAudio != null && chaseSound != null)
             {
-                // Граємо страшний крик
+                // Play the chase scream
                 enemyAudio.PlayOneShot(chaseSound, 1f);
             }
         }
@@ -183,7 +182,7 @@ public class EnemyAgent : MonoBehaviour
 
     void Wander()
     {
-        isChasing = false; // Скидаємо стан погоні
+        isChasing = false; // Reset chase state
         agent.speed = walkSpeed;
         timer += Time.deltaTime;
         if ((!agent.pathPending && agent.remainingDistance < 0.5f) || timer >= wanderTimer)
@@ -208,7 +207,7 @@ public class EnemyAgent : MonoBehaviour
     {
         if (growlSounds.Length > 0 && enemyAudio != null)
         {
-            // Вибираємо випадковий звук із масиву
+            // Pick a random sound
             int randomIndex = Random.Range(0, growlSounds.Length);
             enemyAudio.PlayOneShot(growlSounds[randomIndex]);
         }

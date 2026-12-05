@@ -1,10 +1,10 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using UnityEngine.UI; // Обов'язково додаємо для роботи з компонентом Button
+using UnityEngine.UI;
 
 public class MainMenu : MonoBehaviour
 {
-    public Button continueButton; // Посилання на кнопку "Продовжити"
+    public Button continueButton; // "Continue" button
     public GameObject mainMenuPanel;
     public GameObject settingsPanel;
 
@@ -14,25 +14,25 @@ public class MainMenu : MonoBehaviour
         Cursor.visible = true;
         Time.timeScale = 1f;
 
-        // ПЕРЕВІРКА ЗБЕРЕЖЕННЯ:
-        // Якщо в пам'яті ще немає ключа "SavedFloor", то кнопку "Продовжити" не можна натиснути
+        // Save check:
+        // "Continue" is disabled when there is no "SavedFloor" key
         if (continueButton != null)
         {
             continueButton.interactable = PlayerPrefs.HasKey("SavedFloor");
         }
     }
 
-    // Метод для кнопки "НОВА ГРА"
+    // "New Game" button
     public void NewGame()
     {
         CaveGenerator.currentFloor = 100;
 
-        // Жорстко обнуляємо статичні змінні для нового забігу:
+        // Reset static state for a new run
         PlayerInventory.batteries = 0;
         PlayerInventory.adrenaline = 0;
         PlayerInventory.hasMap = false;
 
-        // Очищаємо також фізичне збереження на диску
+        // Reset the saved data as well
         PlayerPrefs.SetInt("SavedFloor", 100);
         PlayerPrefs.SetInt("SavedBatteries", 0);
         PlayerPrefs.SetInt("SavedAdrenaline", 0);
@@ -42,12 +42,12 @@ public class MainMenu : MonoBehaviour
         SceneManager.LoadScene("SampleScene");
     }
 
-    // Метод для кнопки "ПРОДОВЖИТИ"
+    // "Continue" button
     public void ContinueGame()
     {
         CaveGenerator.currentFloor = PlayerPrefs.GetInt("SavedFloor", 100);
 
-        // Завантажуємо предмети з диску і записуємо в статичні змінні
+        // Load saved items into static state
         PlayerInventory.batteries = PlayerPrefs.GetInt("SavedBatteries", 0);
         PlayerInventory.adrenaline = PlayerPrefs.GetInt("SavedAdrenaline", 0);
         PlayerInventory.hasMap = PlayerPrefs.GetInt("SavedHasMap", 0) == 1;
@@ -57,7 +57,7 @@ public class MainMenu : MonoBehaviour
 
     public void QuitGame()
     {
-        Debug.Log("Виходимо з гри!");
+        Debug.Log("Quitting the game");
         Application.Quit();
 
         #if UNITY_EDITOR

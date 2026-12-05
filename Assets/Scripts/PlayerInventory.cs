@@ -1,6 +1,6 @@
 using UnityEngine;
 using TMPro;
-using UnityEngine.UI; // Обов'язково додаємо для роботи зі Слайдером
+using UnityEngine.UI;
 
 public class PlayerInventory : MonoBehaviour
 {
@@ -15,12 +15,12 @@ public class PlayerInventory : MonoBehaviour
     public GameObject mapPanel;
 
     [Header("Flashlight")]
-    public Light flashlight; // Посилання на сам прожектор
-    public Slider batterySlider; // Повзунок заряду на екрані
-    public float maxBattery = 100f; // Максимальний заряд
-    public float currentBattery; // Поточний заряд
-    public float drainRate = 2f; // Швидкість розряджання (одиниць за секунду)
-    private float maxIntensity; // Збережемо початкову яскравість ліхтарика
+    public Light flashlight; // Flashlight light source
+    public Slider batterySlider; // HUD battery slider
+    public float maxBattery = 100f; // Maximum charge
+    public float currentBattery; // Current charge
+    public float drainRate = 2f; // Drain rate (units per second)
+    private float maxIntensity; // Initial flashlight intensity
 
     private float messageTimer = 0f;
     private PlayerController playerController;
@@ -29,8 +29,8 @@ public class PlayerInventory : MonoBehaviour
     {
         playerController = GetComponent<PlayerController>();
 
-        // ОНОВЛЕНО: Якщо ми завантажили збережену гру, відновлюємо предмети
-        // Якщо ключів немає (нова гра), PlayerPrefs автоматично поверне значення за замовчуванням (0 або false)
+        // Restore items when a saved game exists
+        // Missing keys fall back to defaults (0 or false)
         if (PlayerPrefs.HasKey("SavedFloor"))
         {
             batteries = PlayerPrefs.GetInt("SavedBatteries", 0);
@@ -39,13 +39,13 @@ public class PlayerInventory : MonoBehaviour
         }
         else
         {
-            // Якщо це зовсім нова гра і збережень немає взагалі
+            // Brand new game with no save at all
             batteries = 0;
             adrenaline = 0;
             hasMap = false;
         }
 
-        // Далі твій старий код налаштування ліхтарика, слайдерів тощо...
+        // Flashlight and slider setup
         currentBattery = maxBattery;
         if (flashlight != null) maxIntensity = flashlight.intensity;
         if (batterySlider != null)
@@ -61,27 +61,27 @@ public class PlayerInventory : MonoBehaviour
 
     void Update()
     {
-        // 1. Таймер повідомлень
+        // 1. Message timer
         if (messageTimer > 0)
         {
             messageTimer -= Time.deltaTime;
             if (messageTimer <= 0 && messageText != null) messageText.text = "";
         }
 
-        // 2. Логіка Карти (M)
+        // 2. Map (M)
         if (hasMap && Input.GetKeyDown(KeyCode.M))
         {
             bool isMapActive = mapPanel.activeSelf;
             mapPanel.SetActive(!isMapActive);
         }
 
-        // 3. Логіка Адреналіну (Q)
+        // 3. Adrenaline (Q)
         if (Input.GetKeyDown(KeyCode.Q) && adrenaline > 0)
         {
             UseAdrenaline();
         }
 
-        // --- ЛОГІКА ЛІХТАРИКА ---
+        // --- Flashlight ---
         HandleFlashlight();
     }
 
@@ -89,50 +89,49 @@ public class PlayerInventory : MonoBehaviour
     {
         if (flashlight == null) return;
 
-        // Вмикання / Вимикання (F)
+        // Toggle (F)
         if (Input.GetKeyDown(KeyCode.F) && currentBattery > 0)
         {
             flashlight.enabled = !flashlight.enabled;
         }
 
-        // Перезарядка (R)
+        // Recharge (R)
         if (Input.GetKeyDown(KeyCode.R) && batteries > 0 && currentBattery < maxBattery)
         {
             batteries--;
             currentBattery = maxBattery;
-            flashlight.enabled = true; // Примусово вмикаємо після заміни батарейки
+            flashlight.enabled = true; // Turn on after replacing the battery
             ShowMessage("Flashlight charged!");
             UpdateInventoryUI();
         }
 
-        // Поступове розряджання
+        // Gradual drain
         if (flashlight.enabled && currentBattery > 0)
         {
-            currentBattery -= drainRate * Time.deltaTime; // Віднімаємо заряд
+            currentBattery -= drainRate * Time.deltaTime; // Drain charge
 
             if (currentBattery <= 0)
             {
                 currentBattery = 0;
-                flashlight.enabled = false; // Вимикаємо, коли сіла
+                flashlight.enabled = false; // Turn off when empty
             }
 
-            // Оновлюємо повзунок
+            // Update the slider
             if (batterySlider != null) batterySlider.value = currentBattery;
 
-            // Фішка хоррорів: коли заряду менше 30%, ліхтарик починає тьмяніти
+            // Below 30% charge the flashlight starts to dim
             if (currentBattery < (maxBattery * 0.3f))
             {
-                // Плавно зменшуємо яскравість від maxIntensity до 0
+                // Smoothly reduce intensity from maxIntensity towards 0.1
                 flashlight.intensity = Mathf.Lerp(0.1f, maxIntensity, currentBattery / (maxBattery * 0.3f));
             }
             else
             {
-                flashlight.intensity = maxIntensity; // Нормальна яскравість
+                flashlight.intensity = maxIntensity; // Normal intensity
             }
         }
     }
 
-    // Твої старі методи UseAdrenaline, AddItem, ShowMessage, UpdateInventoryUI залишаються без змін
     private void UseAdrenaline()
     {
         adrenaline--;

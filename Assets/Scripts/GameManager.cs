@@ -5,10 +5,10 @@ public class GameManager : MonoBehaviour
 {
     public static GameManager Instance;
 
-    [Header("UI Елементи")]
+    [Header("UI Elements")]
     public GameObject gameOverPanel;
     public GameObject pausePanel;
-    public GameObject victoryPanel; // НОВЕ: Панель перемоги
+    public GameObject victoryPanel; // Victory panel
 
     private bool isPaused = false;
 
@@ -25,14 +25,14 @@ public class GameManager : MonoBehaviour
         Time.timeScale = 1f;
         if (gameOverPanel != null) gameOverPanel.SetActive(false);
         if (pausePanel != null) pausePanel.SetActive(false);
-        if (victoryPanel != null) victoryPanel.SetActive(false); // Ховаємо перемогу на старті
+        if (victoryPanel != null) victoryPanel.SetActive(false); // Hide victory on start
     }
 
     private void Update()
     {
         if (Input.GetKeyDown(KeyCode.Escape))
         {
-            // Блокуємо паузу, якщо гравець мертвий або ВЖЕ переміг
+            // No pause after game over or victory
             bool isGameOver = gameOverPanel != null && gameOverPanel.activeSelf;
             bool isVictory = victoryPanel != null && victoryPanel.activeSelf;
 
@@ -44,17 +44,17 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    // НОВИЙ МЕТОД: Викликається при досягненні 0 поверху
+    // Called when floor 0 is reached
     public void Victory()
     {
-        Time.timeScale = 0f; // Зупиняємо гри (зомбі завмирає)
-        if (victoryPanel != null) victoryPanel.SetActive(true); // Показуємо зелений екран
+        Time.timeScale = 0f; // Freeze the game (enemies stop)
+        if (victoryPanel != null) victoryPanel.SetActive(true); // Show the victory screen
 
-        // Звільняємо мишку
+        // Unlock the cursor
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
 
-        // Очищаємо збереження, бо гру пройдено! (Наступна гра почнеться знову зі 100 поверху)
+        // Game completed: clear the save (next run starts at floor 100)
         PlayerPrefs.DeleteAll();
     }
 
