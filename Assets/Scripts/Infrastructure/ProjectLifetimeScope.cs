@@ -1,0 +1,17 @@
+using VContainer;
+using VContainer.Unity;
+
+namespace EscapeFromDungeon.Infrastructure
+{
+    /// <summary>
+    /// Root scope that lives for the whole application (spawned by VContainerSettings).
+    /// Holds services that must survive scene loads, e.g. run state and saving.
+    /// Scene scopes become its children automatically.
+    /// </summary>
+    public class ProjectLifetimeScope : LifetimeScope
+    {
+        protected override void Configure(IContainerBuilder builder)
+        {
+        }
+    }
+}
