@@ -1,3 +1,4 @@
+using EscapeFromDungeon.Controls;
 using EscapeFromDungeon.Run;
 using UnityEngine;
 using TMPro;
@@ -8,13 +9,15 @@ public class PlayerInventory : MonoBehaviour
 {
     // Item counts live in RunState so they survive floor changes
     private RunState _runState;
+    private PlayerInputReader _input;
 
     public bool HasMap => _runState.HasMap;
 
     [Inject]
-    public void Construct(RunState runState)
+    public void Construct(RunState runState, PlayerInputReader input)
     {
         _runState = runState;
+        _input = input;
     }
 
     [Header("UI Elements")]
@@ -61,14 +64,14 @@ public class PlayerInventory : MonoBehaviour
         }
 
         // 2. Map (M)
-        if (_runState.HasMap && Input.GetKeyDown(KeyCode.M))
+        if (_runState.HasMap && _input.MapPressed)
         {
             bool isMapActive = mapPanel.activeSelf;
             mapPanel.SetActive(!isMapActive);
         }
 
         // 3. Adrenaline (Q)
-        if (Input.GetKeyDown(KeyCode.Q) && _runState.TryUseAdrenaline())
+        if (_input.AdrenalinePressed && _runState.TryUseAdrenaline())
         {
             UseAdrenaline();
         }
@@ -82,13 +85,13 @@ public class PlayerInventory : MonoBehaviour
         if (flashlight == null) return;
 
         // Toggle (F)
-        if (Input.GetKeyDown(KeyCode.F) && currentBattery > 0)
+        if (_input.FlashlightPressed && currentBattery > 0)
         {
             flashlight.enabled = !flashlight.enabled;
         }
 
         // Recharge (R)
-        if (Input.GetKeyDown(KeyCode.R) && currentBattery < maxBattery && _runState.TryUseBattery())
+        if (_input.ReloadPressed && currentBattery < maxBattery && _runState.TryUseBattery())
         {
             currentBattery = maxBattery;
             flashlight.enabled = true; // Turn on after replacing the battery

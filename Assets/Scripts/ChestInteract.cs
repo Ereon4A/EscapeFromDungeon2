@@ -1,4 +1,6 @@
+using EscapeFromDungeon.Controls;
 using UnityEngine;
+using VContainer;
 
 public class ChestInteract : MonoBehaviour
 {
@@ -7,12 +9,20 @@ public class ChestInteract : MonoBehaviour
     public GameObject openModel;
 
     private bool isOpened = false;
+    private PlayerInputReader _input;
+
+    [Inject]
+    public void Construct(PlayerInputReader input)
+    {
+        _input = input;
+    }
+
     private PlayerInventory nearbyInventory; // Inventory of the player inside the chest trigger
 
     void Update()
     {
-        // Player is near, chest is still closed and E was pressed
-        if (nearbyInventory != null && !isOpened && Input.GetKeyDown(KeyCode.E))
+        // Player is near, chest is still closed and Interact (E) was pressed
+        if (nearbyInventory != null && !isOpened && _input.InteractPressed)
         {
             OpenChest();
         }

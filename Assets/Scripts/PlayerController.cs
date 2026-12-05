@@ -1,9 +1,19 @@
+using EscapeFromDungeon.Controls;
 using UnityEngine;
 using UnityEngine.UI;
+using VContainer;
 
 [RequireComponent(typeof(CharacterController))]
 public class PlayerController : MonoBehaviour
 {
+    private PlayerInputReader _input;
+
+    [Inject]
+    public void Construct(PlayerInputReader input)
+    {
+        _input = input;
+    }
+
     [Header("Movement Settings")]
     public float walkSpeed = 3f;
     public float runSpeed = 6f;
@@ -57,26 +67,30 @@ public class PlayerController : MonoBehaviour
     {
         float currentSensitivity = PlayerPrefs.GetFloat("MouseSensitivity", 100f);
 
-        // 1. Camera look (mouse)
-        float mouseX = Input.GetAxis("Mouse X") * currentSensitivity * Time.deltaTime;
-        float mouseY = Input.GetAxis("Mouse Y") * currentSensitivity * Time.deltaTime;
+        // 1. Camera look. Mouse delta does not depend on deltaTime,
+        // so skip it explicitly while the game is paused or over (timeScale 0).
+        if (Time.timeScale > 0f)
+        {
+            Vector2 look = _input.ReadLookDegrees(currentSensitivity, Time.deltaTime);
 
-        xRotation -= mouseY;
-        xRotation = Mathf.Clamp(xRotation, -90f, 90f);
+            xRotation -= look.y;
+            xRotation = Mathf.Clamp(xRotation, -90f, 90f);
 
-        playerCamera.transform.localRotation = Quaternion.Euler(xRotation, 0f, 0f);
-        transform.Rotate(Vector3.up * mouseX);
+            playerCamera.transform.localRotation = Quaternion.Euler(xRotation, 0f, 0f);
+            transform.Rotate(Vector3.up * look.x);
+        }
 
-        // 2. Movement input (WASD)
-        float x = Input.GetAxis("Horizontal");
-        float z = Input.GetAxis("Vertical");
+        // 2. Movement input (WASD / left stick)
+        Vector2 moveInput = _input.Move;
+        float x = moveInput.x;
+        float z = moveInput.y;
         bool isMoving = (x != 0 || z != 0);
 
         // --- Stamina and running ---
-        bool tryToRun = Input.GetKey(KeyCode.LeftShift);
+        bool tryToRun = _input.IsSprintHeld;
         bool isRunning = false;
 
-        // Run while Shift is held, moving, not exhausted and no adrenaline
+        // Run while Sprint is held, moving, not exhausted and no adrenaline
         if (tryToRun && isMoving && !isExhausted && !isAdrenalineActive)
         {
             isRunning = true;

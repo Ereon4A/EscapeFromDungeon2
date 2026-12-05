@@ -1,3 +1,4 @@
+using EscapeFromDungeon.Controls;
 using EscapeFromDungeon.Run;
 using EscapeFromDungeon.Saving;
 using UnityEngine;
@@ -16,12 +17,14 @@ public class GameManager : MonoBehaviour, IGameFlow
 
     private RunState _runState;
     private ISaveService _saveService;
+    private PlayerInputReader _input;
 
     [Inject]
-    public void Construct(RunState runState, ISaveService saveService)
+    public void Construct(RunState runState, ISaveService saveService, PlayerInputReader input)
     {
         _runState = runState;
         _saveService = saveService;
+        _input = input;
     }
 
     private void Start()
@@ -34,7 +37,7 @@ public class GameManager : MonoBehaviour, IGameFlow
 
     private void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Escape))
+        if (_input.PausePressed)
         {
             // No pause after game over or victory
             bool isGameOver = gameOverPanel != null && gameOverPanel.activeSelf;
