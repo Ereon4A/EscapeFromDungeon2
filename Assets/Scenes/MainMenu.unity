@@ -1377,6 +1377,7 @@ MonoBehaviour:
     TypeName: 
   autoRun: 1
   autoInjectGameObjects: []
+  _mainMenu: {fileID: 1608777729}
 --- !u!4 &950721252
 Transform:
   m_ObjectHideFlags: 0

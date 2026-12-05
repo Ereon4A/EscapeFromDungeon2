@@ -1,36 +1,24 @@
+using EscapeFromDungeon.Run;
 using UnityEngine;
-using UnityEngine.SceneManagement;
+using VContainer;
 
 public class ExitInteract : MonoBehaviour
 {
+    private IGameFlow _gameFlow;
+
+    [Inject]
+    public void Construct(IGameFlow gameFlow)
+    {
+        _gameFlow = gameFlow;
+    }
+
     // Called when something enters the exit trigger
     void OnTriggerEnter(Collider other)
     {
         // Only the player can use the exit
         if (other.CompareTag("Player"))
         {
-            // Go one floor down
-            CaveGenerator.currentFloor--;
-
-            if (CaveGenerator.currentFloor <= 0)
-            {
-                // Floor 0 or below means victory
-                if (GameManager.Instance != null)
-                {
-                    GameManager.Instance.Victory();
-                }
-            }
-            else
-            {
-                // Otherwise save progress and load the next floor
-                if (GameManager.Instance != null)
-                {
-                    GameManager.Instance.SaveGameProgress();
-                }
-                PlayerInventory.hasMap = false;
-                PlayerPrefs.SetInt("SavedHasMap", 0);
-                SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-            }
+            _gameFlow.ReachExit();
         }
     }
 }

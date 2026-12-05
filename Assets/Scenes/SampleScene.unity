@@ -1100,6 +1100,11 @@ MonoBehaviour:
     TypeName: 
   autoRun: 1
   autoInjectGameObjects: []
+  _gameManager: {fileID: 1701469091}
+  _caveGenerator: {fileID: 1180275674}
+  _playerInventory: {fileID: 6796461}
+  _sceneEnemies:
+  - {fileID: 2141658707}
 --- !u!4 &343340217
 Transform:
   m_ObjectHideFlags: 0

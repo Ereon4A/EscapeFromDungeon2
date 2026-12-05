@@ -1,13 +1,21 @@
+using EscapeFromDungeon.Run;
 using UnityEngine;
 using TMPro;
 using UnityEngine.UI;
+using VContainer;
 
 public class PlayerInventory : MonoBehaviour
 {
-    [Header("Inventory")]
-    static public int batteries = 0;
-    static public int adrenaline = 0;
-    static public bool hasMap = false;
+    // Item counts live in RunState so they survive floor changes
+    private RunState _runState;
+
+    public bool HasMap => _runState.HasMap;
+
+    [Inject]
+    public void Construct(RunState runState)
+    {
+        _runState = runState;
+    }
 
     [Header("UI Elements")]
     public TextMeshProUGUI messageText;
@@ -28,22 +36,6 @@ public class PlayerInventory : MonoBehaviour
     void Start()
     {
         playerController = GetComponent<PlayerController>();
-
-        // Restore items when a saved game exists
-        // Missing keys fall back to defaults (0 or false)
-        if (PlayerPrefs.HasKey("SavedFloor"))
-        {
-            batteries = PlayerPrefs.GetInt("SavedBatteries", 0);
-            adrenaline = PlayerPrefs.GetInt("SavedAdrenaline", 0);
-            hasMap = PlayerPrefs.GetInt("SavedHasMap", 0) == 1;
-        }
-        else
-        {
-            // Brand new game with no save at all
-            batteries = 0;
-            adrenaline = 0;
-            hasMap = false;
-        }
 
         // Flashlight and slider setup
         currentBattery = maxBattery;
@@ -69,14 +61,14 @@ public class PlayerInventory : MonoBehaviour
         }
 
         // 2. Map (M)
-        if (hasMap && Input.GetKeyDown(KeyCode.M))
+        if (_runState.HasMap && Input.GetKeyDown(KeyCode.M))
         {
             bool isMapActive = mapPanel.activeSelf;
             mapPanel.SetActive(!isMapActive);
         }
 
         // 3. Adrenaline (Q)
-        if (Input.GetKeyDown(KeyCode.Q) && adrenaline > 0)
+        if (Input.GetKeyDown(KeyCode.Q) && _runState.TryUseAdrenaline())
         {
             UseAdrenaline();
         }
@@ -96,9 +88,8 @@ public class PlayerInventory : MonoBehaviour
         }
 
         // Recharge (R)
-        if (Input.GetKeyDown(KeyCode.R) && batteries > 0 && currentBattery < maxBattery)
+        if (Input.GetKeyDown(KeyCode.R) && currentBattery < maxBattery && _runState.TryUseBattery())
         {
-            batteries--;
             currentBattery = maxBattery;
             flashlight.enabled = true; // Turn on after replacing the battery
             ShowMessage("Flashlight charged!");
@@ -132,9 +123,9 @@ public class PlayerInventory : MonoBehaviour
         }
     }
 
+    // Called after an adrenaline shot was taken from RunState
     private void UseAdrenaline()
     {
-        adrenaline--;
         UpdateInventoryUI();
         ShowMessage("ADRENALINE! Speed increased!");
         if (playerController != null) playerController.ActivateAdrenaline(2f, 5f);
@@ -142,9 +133,9 @@ public class PlayerInventory : MonoBehaviour
 
     public void AddItem(string itemType)
     {
-        if (itemType == "Map") { hasMap = true; ShowMessage("You found the dungeon map! ('M' to open)"); }
-        else if (itemType == "Battery") { batteries++; ShowMessage("You found a Battery! ('R' to charge the flashlight)"); }
-        else if (itemType == "Adrenaline") { adrenaline++; ShowMessage("You found Adrenaline! ('Q' to use)"); }
+        if (itemType == "Map") { _runState.GiveMap(); ShowMessage("You found the dungeon map! ('M' to open)"); }
+        else if (itemType == "Battery") { _runState.AddBattery(); ShowMessage("You found a Battery! ('R' to charge the flashlight)"); }
+        else if (itemType == "Adrenaline") { _runState.AddAdrenaline(); ShowMessage("You found Adrenaline! ('Q' to use)"); }
         UpdateInventoryUI();
     }
 
@@ -157,8 +148,8 @@ public class PlayerInventory : MonoBehaviour
     {
         if (inventoryText != null)
         {
-            string mapStatus = hasMap ? "Yes" : "No";
-            inventoryText.text = $"Batteries: {batteries} \nAdrenaline: {adrenaline} \nMap: {mapStatus}";
+            string mapStatus = _runState.HasMap ? "Yes" : "No";
+            inventoryText.text = $"Batteries: {_runState.Batteries} \nAdrenaline: {_runState.Adrenaline} \nMap: {mapStatus}";
         }
     }
 }

@@ -1,23 +1,27 @@
+using EscapeFromDungeon.Run;
+using EscapeFromDungeon.Saving;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using VContainer;
 
-public class GameManager : MonoBehaviour
+public class GameManager : MonoBehaviour, IGameFlow
 {
-    public static GameManager Instance;
-
     [Header("UI Elements")]
     public GameObject gameOverPanel;
     public GameObject pausePanel;
     public GameObject victoryPanel; // Victory panel
 
     private bool isPaused = false;
+    private bool isRunOver = false; // Set on game over or victory; ignores repeated calls
 
-    private void Awake()
+    private RunState _runState;
+    private ISaveService _saveService;
+
+    [Inject]
+    public void Construct(RunState runState, ISaveService saveService)
     {
-        if (Instance == null)
-            Instance = this;
-        else
-            Destroy(gameObject);
+        _runState = runState;
+        _saveService = saveService;
     }
 
     private void Start()
@@ -44,9 +48,27 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    // Called when floor 0 is reached
-    public void Victory()
+    public void ReachExit()
     {
+        if (isRunOver) return;
+
+        _runState.DescendFloor();
+
+        if (_runState.HasEscaped)
+        {
+            Victory();
+            return;
+        }
+
+        // Save progress and load the next floor
+        _saveService.Save(_runState);
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    }
+
+    // Called when floor 0 is reached
+    private void Victory()
+    {
+        isRunOver = true;
         Time.timeScale = 0f; // Freeze the game (enemies stop)
         if (victoryPanel != null) victoryPanel.SetActive(true); // Show the victory screen
 
@@ -55,7 +77,8 @@ public class GameManager : MonoBehaviour
         Cursor.visible = true;
 
         // Game completed: clear the save (next run starts at floor 100)
-        PlayerPrefs.DeleteAll();
+        _runState.StartNewRun();
+        _saveService.Clear();
     }
 
     public void PauseGame()
@@ -78,27 +101,26 @@ public class GameManager : MonoBehaviour
 
     public void GameOver()
     {
+        // Several enemies (or players, later) can trigger this in the same frame
+        if (isRunOver) return;
+        isRunOver = true;
+
         Time.timeScale = 0f;
         if (gameOverPanel != null) gameOverPanel.SetActive(true);
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
-        PlayerInventory.batteries = 0;
-        PlayerInventory.adrenaline = 0;
-        PlayerInventory.hasMap = false;
-        PlayerPrefs.DeleteAll();
+        _runState.StartNewRun();
+        _saveService.Clear();
     }
 
     public void RestartGame()
     {
-        CaveGenerator.currentFloor = 100;
+        _runState.StartNewRun();
+        _saveService.Clear();
         Time.timeScale = 1f;
         if (UnityEngine.EventSystems.EventSystem.current != null)
             UnityEngine.EventSystems.EventSystem.current.enabled = false;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-        PlayerInventory.batteries = 0;
-        PlayerInventory.adrenaline = 0;
-        PlayerInventory.hasMap = false;
-        PlayerPrefs.DeleteAll();
     }
 
     public void LoadMainMenu()
@@ -107,18 +129,5 @@ public class GameManager : MonoBehaviour
         if (UnityEngine.EventSystems.EventSystem.current != null)
             UnityEngine.EventSystems.EventSystem.current.enabled = false;
         SceneManager.LoadScene("MainMenu");
-    }
-
-    public void SaveGameProgress()
-    {
-        PlayerPrefs.SetInt("SavedFloor", CaveGenerator.currentFloor);
-        PlayerInventory inventory = FindFirstObjectByType<PlayerInventory>();
-        if (inventory != null)
-        {
-            PlayerPrefs.SetInt("SavedBatteries", PlayerInventory.batteries);
-            PlayerPrefs.SetInt("SavedAdrenaline", PlayerInventory.adrenaline);
-            PlayerPrefs.SetInt("SavedHasMap", PlayerInventory.hasMap ? 1 : 0);
-        }
-        PlayerPrefs.Save();
     }
 }

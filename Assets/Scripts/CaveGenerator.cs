@@ -1,10 +1,12 @@
+using EscapeFromDungeon.Run;
 using UnityEngine;
 using System.Collections.Generic;
 using Unity.AI.Navigation;
+using VContainer;
+using VContainer.Unity;
 
 public class CaveGenerator : MonoBehaviour
 {
-    public static int currentFloor = 100;
     public int width = 50;
     public int height = 50;
     public int wallHeight = 4; // Wall height
@@ -29,9 +31,19 @@ public class CaveGenerator : MonoBehaviour
     private NavMeshSurface navMeshSurface;
     private List<Vector2Int> occupiedPoints = new List<Vector2Int>();
 
+    private RunState _runState;
+    private IObjectResolver _resolver; // Spawns prefabs that need injection (exit, chests)
+
+    [Inject]
+    public void Construct(RunState runState, IObjectResolver resolver)
+    {
+        _runState = runState;
+        _resolver = resolver;
+    }
+
     void Start()
     {
-        Debug.Log("Welcome to floor " + currentFloor + "!");
+        Debug.Log("Welcome to floor " + _runState.CurrentFloor + "!");
         navMeshSurface = GetComponent<NavMeshSurface>();
         GenerateMap();
     }
@@ -276,7 +288,7 @@ public class CaveGenerator : MonoBehaviour
 
         // 3. Place the exit (Y = 0f so it does not fall through)
         Vector3 exitPos = new Vector3(-width / 2 + exitTile.x, 0f, -height / 2 + exitTile.y);
-        Instantiate(exitPrefab, exitPos, Quaternion.identity);
+        _resolver.Instantiate(exitPrefab, exitPos, Quaternion.identity);
 
         // 4. Teleport the player
         Vector3 playerPos = new Vector3(-width / 2 + playerTile.x, 1f, -height / 2 + playerTile.y);
@@ -429,7 +441,7 @@ public class CaveGenerator : MonoBehaviour
             }
 
             // Spawn the chest with the computed rotation
-            Instantiate(chestPrefab, chestPos, chestRot);
+            _resolver.Instantiate(chestPrefab, chestPos, chestRot);
 
             // Mark this chest as occupied so the next chests keep away from it
             occupiedPoints.Add(bestChestLocation);

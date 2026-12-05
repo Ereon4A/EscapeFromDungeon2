@@ -7,12 +7,12 @@ public class ChestInteract : MonoBehaviour
     public GameObject openModel;
 
     private bool isOpened = false;
-    private bool isPlayerNear = false; // Is the player inside the chest trigger?
+    private PlayerInventory nearbyInventory; // Inventory of the player inside the chest trigger
 
     void Update()
     {
         // Player is near, chest is still closed and E was pressed
-        if (isPlayerNear && !isOpened && Input.GetKeyDown(KeyCode.E))
+        if (nearbyInventory != null && !isOpened && Input.GetKeyDown(KeyCode.E))
         {
             OpenChest();
         }
@@ -24,16 +24,16 @@ public class ChestInteract : MonoBehaviour
         // The player object must have the "Player" tag
         if (other.CompareTag("Player"))
         {
-            isPlayerNear = true;
+            nearbyInventory = other.GetComponentInParent<PlayerInventory>();
         }
     }
 
     // Player leaves the chest trigger
     void OnTriggerExit(Collider other)
     {
-        if (other.CompareTag("Player"))
+        if (other.CompareTag("Player") && other.GetComponentInParent<PlayerInventory>() == nearbyInventory)
         {
-            isPlayerNear = false;
+            nearbyInventory = null;
         }
     }
 
@@ -49,8 +49,8 @@ public class ChestInteract : MonoBehaviour
         if (chestAudio != null) chestAudio.Play();
 
         // --- Loot ---
-        // Find the player's inventory
-        PlayerInventory inventory = FindFirstObjectByType<PlayerInventory>();
+        // Loot goes to the player who opened the chest
+        PlayerInventory inventory = nearbyInventory;
         if (inventory != null)
         {
             // Loot roll:
@@ -58,7 +58,7 @@ public class ChestInteract : MonoBehaviour
             // 40% battery, otherwise adrenaline.
             int rand = Random.Range(0, 100);
 
-            if (!PlayerInventory.hasMap && rand < 30)
+            if (!inventory.HasMap && rand < 30)
             {
                 inventory.AddItem("Map");
             }
@@ -72,7 +72,7 @@ public class ChestInteract : MonoBehaviour
             }
         }
 
-        isPlayerNear = false;
+        nearbyInventory = null;
         GetComponent<Collider>().enabled = false;
     }
 }

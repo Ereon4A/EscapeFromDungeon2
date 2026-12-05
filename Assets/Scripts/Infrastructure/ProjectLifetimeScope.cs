@@ -1,3 +1,5 @@
+using EscapeFromDungeon.Run;
+using EscapeFromDungeon.Saving;
 using VContainer;
 using VContainer.Unity;
 
@@ -12,6 +14,8 @@ namespace EscapeFromDungeon.Infrastructure
     {
         protected override void Configure(IContainerBuilder builder)
         {
+            builder.Register<RunState>(Lifetime.Singleton);
+            builder.Register<ISaveService, PlayerPrefsSaveService>(Lifetime.Singleton);
         }
     }
 }

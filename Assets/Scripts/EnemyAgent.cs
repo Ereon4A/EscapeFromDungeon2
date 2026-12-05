@@ -1,10 +1,19 @@
 using UnityEngine;
 using UnityEngine.AI;
-using UnityEngine.SceneManagement;
+using EscapeFromDungeon.Run;
+using VContainer;
 
 [RequireComponent(typeof(NavMeshAgent))]
 public class EnemyAgent : MonoBehaviour
 {
+    private IGameFlow _gameFlow;
+
+    [Inject]
+    public void Construct(IGameFlow gameFlow)
+    {
+        _gameFlow = gameFlow;
+    }
+
     private NavMeshAgent agent;
     private Animator animator;
     public Transform player;
@@ -30,6 +39,7 @@ public class EnemyAgent : MonoBehaviour
 
     private float enemyFootstepTimer = 0f;
     private bool isChasing = false; // So the chase sound plays only once
+    private bool hasCaughtPlayer = false; // Stops the enemy after the catch
 
     void Start()
     {
@@ -51,6 +61,9 @@ public class EnemyAgent : MonoBehaviour
 
     void Update()
     {
+        // Update keeps running at timeScale 0, so stop here once the player is caught
+        if (hasCaughtPlayer) return;
+
         if (player != null)
         {
             if (animator != null)
@@ -141,13 +154,10 @@ public class EnemyAgent : MonoBehaviour
 
     void KillPlayer()
     {
+        hasCaughtPlayer = true;
         Debug.Log("The enemy caught you! Progress lost.");
 
-        // Show the game over screen via GameManager
-        if (GameManager.Instance != null)
-        {
-            GameManager.Instance.GameOver();
-        }
+        _gameFlow.GameOver();
     }
 
     bool CanSeePlayer()
