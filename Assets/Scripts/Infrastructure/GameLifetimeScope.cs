@@ -1,5 +1,6 @@
 using EscapeFromDungeon.Controls;
 using EscapeFromDungeon.Run;
+using EscapeFromDungeon.World;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using VContainer;
@@ -15,27 +16,18 @@ namespace EscapeFromDungeon.Infrastructure
     {
         [SerializeField] private InputActionAsset _inputActions;
         [SerializeField] private GameManager _gameManager;
-        [SerializeField] private CaveGenerator _caveGenerator;
+        [SerializeField] private LevelBuilder _levelBuilder;
         [SerializeField] private PlayerController _playerController;
         [SerializeField] private PlayerInventory _playerInventory;
-        [SerializeField] private EnemyAgent[] _sceneEnemies;
 
         protected override void Configure(IContainerBuilder builder)
         {
             builder.Register<PlayerInputReader>(Lifetime.Singleton).WithParameter(_inputActions);
 
             builder.RegisterComponent(_gameManager).As<IGameFlow>().AsSelf();
-            builder.RegisterComponent(_caveGenerator);
+            builder.RegisterComponent(_levelBuilder);
             builder.RegisterComponent(_playerController);
             builder.RegisterComponent(_playerInventory);
-
-            builder.RegisterBuildCallback(container =>
-            {
-                foreach (EnemyAgent enemy in _sceneEnemies)
-                {
-                    if (enemy != null) container.Inject(enemy);
-                }
-            });
         }
     }
 }

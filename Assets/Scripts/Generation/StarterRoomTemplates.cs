@@ -88,21 +88,51 @@ D...D
 ##.##
 ##D##";
 
+        /// <summary>Source text and metadata of every starter room, for the editor tool.</summary>
+        public static readonly IReadOnlyList<RoomTemplateSource> Sources = new[]
+        {
+            new RoomTemplateSource("Start", RoomKind.Start, Start),
+            new RoomTemplateSource("Exit", RoomKind.Exit, Exit),
+            new RoomTemplateSource("SmallRoom", RoomKind.Room, SmallRoom, weight: 3f),
+            new RoomTemplateSource("Hall", RoomKind.Room, Hall, weight: 1.5f, maxPerFloor: 3),
+            new RoomTemplateSource("Storeroom", RoomKind.Room, Storeroom),
+            new RoomTemplateSource("LRoom", RoomKind.Room, LRoom, maxPerFloor: 2),
+            new RoomTemplateSource("CorridorStraight", RoomKind.Corridor, CorridorStraight, weight: 3f),
+            new RoomTemplateSource("CorridorCorner", RoomKind.Corridor, CorridorCorner, weight: 2f),
+            new RoomTemplateSource("CorridorT", RoomKind.Corridor, CorridorT, weight: 1.5f),
+            new RoomTemplateSource("CorridorCross", RoomKind.Corridor, CorridorCross, weight: 0.5f),
+        };
+
         public static IReadOnlyList<RoomTemplate> CreateAll()
         {
-            return new List<RoomTemplate>
+            var templates = new List<RoomTemplate>(Sources.Count);
+            foreach (RoomTemplateSource source in Sources)
             {
-                RoomTemplateParser.Parse("Start", RoomKind.Start, Start),
-                RoomTemplateParser.Parse("Exit", RoomKind.Exit, Exit),
-                RoomTemplateParser.Parse("SmallRoom", RoomKind.Room, SmallRoom, weight: 3f),
-                RoomTemplateParser.Parse("Hall", RoomKind.Room, Hall, weight: 1.5f, maxPerFloor: 3),
-                RoomTemplateParser.Parse("Storeroom", RoomKind.Room, Storeroom, weight: 1f),
-                RoomTemplateParser.Parse("LRoom", RoomKind.Room, LRoom, weight: 1f, maxPerFloor: 2),
-                RoomTemplateParser.Parse("CorridorStraight", RoomKind.Corridor, CorridorStraight, weight: 3f),
-                RoomTemplateParser.Parse("CorridorCorner", RoomKind.Corridor, CorridorCorner, weight: 2f),
-                RoomTemplateParser.Parse("CorridorT", RoomKind.Corridor, CorridorT, weight: 1.5f),
-                RoomTemplateParser.Parse("CorridorCross", RoomKind.Corridor, CorridorCross, weight: 0.5f),
-            };
+                templates.Add(source.Parse());
+            }
+
+            return templates;
         }
+    }
+
+    /// <summary>Unparsed room template: the text layout plus its generation metadata.</summary>
+    public readonly struct RoomTemplateSource
+    {
+        public readonly string Name;
+        public readonly RoomKind Kind;
+        public readonly string Layout;
+        public readonly float Weight;
+        public readonly int MaxPerFloor;
+
+        public RoomTemplateSource(string name, RoomKind kind, string layout, float weight = 1f, int maxPerFloor = 0)
+        {
+            Name = name;
+            Kind = kind;
+            Layout = layout;
+            Weight = weight;
+            MaxPerFloor = maxPerFloor;
+        }
+
+        public RoomTemplate Parse() => RoomTemplateParser.Parse(Name, Kind, Layout, Weight, MaxPerFloor);
     }
 }

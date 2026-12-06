@@ -1,0 +1,241 @@
+using System.Collections.Generic;
+using EscapeFromDungeon.Generation;
+using EscapeFromDungeon.Run;
+using Unity.AI.Navigation;
+using UnityEngine;
+using UnityEngine.Rendering;
+using VContainer;
+using VContainer.Unity;
+using NVector2 = System.Numerics.Vector2;
+using NVector3 = System.Numerics.Vector3;
+
+namespace EscapeFromDungeon.World
+{
+    /// <summary>
+    /// Builds the current floor in the scene: generates the layout from the floor seed,
+    /// makes floor / wall / ceiling meshes, bakes the NavMesh, then spawns the player,
+    /// exit, chests, decor and enemies, and fits the map camera to the level.
+    /// All decisions come from the seed, so every machine builds the same floor.
+    /// </summary>
+    [RequireComponent(typeof(NavMeshSurface))]
+    public class LevelBuilder : MonoBehaviour
+    {
+        [SerializeField] private LevelGenerationConfig _config;
+
+        [Header("Space")]
+        [Tooltip("Size of one grid cell in metres.")]
+        [SerializeField, Min(0.5f)] private float _cellSize = 2f;
+        [SerializeField, Min(1f)] private float _wallHeight = 4f;
+        [Tooltip("Metres covered by one repeat of a texture.")]
+        [SerializeField, Min(0.1f)] private float _textureSize = 2f;
+
+        [Header("Materials")]
+        [SerializeField] private Material _floorMaterial;
+        [SerializeField] private Material _wallMaterial;
+        [SerializeField] private Material _ceilingMaterial;
+
+        [Header("Prefabs")]
+        [SerializeField] private GameObject _exitPrefab;
+        [SerializeField] private GameObject _chestPrefab;
+        [SerializeField] private GameObject _enemyPrefab;
+        [SerializeField] private GameObject[] _decorPrefabs = new GameObject[0];
+
+        [Header("Placement")]
+        [SerializeField] private float _playerSpawnHeight = 1f;
+        [SerializeField] private float _chestHeight = 0.5f;
+        [Tooltip("How far the chest pivot stays from the walls it is pushed against.")]
+        [SerializeField, Min(0f)] private float _chestDistanceFromWall = 0.25f;
+        [SerializeField] private Vector2 _decorScaleRange = new Vector2(0.3f, 0.6f);
+
+        [Header("Map")]
+        [SerializeField] private Camera _mapCamera;
+        [SerializeField, Min(0f)] private float _mapMargin = 4f;
+
+        private RunState _runState;
+        private IObjectResolver _resolver;
+        private PlayerController _player;
+        private NavMeshSurface _navMeshSurface;
+        private readonly List<Mesh> _meshes = new List<Mesh>();
+
+        public LevelLayout Layout { get; private set; }
+
+        [Inject]
+        public void Construct(RunState runState, IObjectResolver resolver, PlayerController player)
+        {
+            _runState = runState;
+            _resolver = resolver;
+            _player = player;
+        }
+
+        private void Start()
+        {
+            Debug.Log($"Welcome to floor {_runState.CurrentFloor}!");
+
+            int seed = _runState.FloorSeed;
+            var space = new LevelSpace(_cellSize, _wallHeight);
+            Layout = new LevelGenerator().Generate(seed, _config.ToSettings());
+
+            BuildGeometry(space);
+            BakeNavMesh();
+
+            // Separate stream for cosmetic choices, so tweaking decor never changes the layout
+            var props = new System.Random(unchecked(seed * 31 + 17));
+
+            PlacePlayer(space);
+            Spawn(_exitPrefab, space.CellCenter(Layout.Exit), Quaternion.identity);
+            PlaceChests(space);
+            PlaceDecor(space, props);
+            SpawnEnemies(space); // after the bake, so the NavMeshAgent lands on a NavMesh
+            FitMapCamera(space);
+        }
+
+        private void OnDestroy()
+        {
+            foreach (Mesh mesh in _meshes)
+            {
+                if (mesh != null) Destroy(mesh);
+            }
+
+            _meshes.Clear();
+        }
+
+        private void BuildGeometry(LevelSpace space)
+        {
+            LevelMeshes meshes = LevelMeshBuilder.Build(Layout, space, _textureSize);
+
+            CreateSurface("Floor", meshes.Floor, _floorMaterial, ShadowCastingMode.On);
+            // One-sided faces: cast shadows from both sides so light does not leak through
+            CreateSurface("Walls", meshes.Walls, _wallMaterial, ShadowCastingMode.TwoSided);
+            CreateSurface("Ceiling", meshes.Ceiling, _ceilingMaterial, ShadowCastingMode.TwoSided);
+        }
+
+        private void CreateSurface(string surfaceName, MeshData data, Material material, ShadowCastingMode shadows)
+        {
+            if (data.QuadCount == 0) return;
+
+            var mesh = new Mesh { name = surfaceName };
+            if (data.Vertices.Count > ushort.MaxValue) mesh.indexFormat = IndexFormat.UInt32;
+
+            mesh.SetVertices(ToUnity(data.Vertices));
+            mesh.SetNormals(ToUnity(data.Normals));
+            mesh.SetUVs(0, ToUnity(data.Uvs));
+            mesh.SetTriangles(data.Triangles, 0);
+            mesh.RecalculateBounds();
+            mesh.RecalculateTangents(); // for normal-mapped materials
+            _meshes.Add(mesh);
+
+            var surface = new GameObject(surfaceName);
+            surface.transform.SetParent(transform, false);
+
+            surface.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var meshRenderer = surface.AddComponent<MeshRenderer>();
+            meshRenderer.sharedMaterial = material;
+            meshRenderer.shadowCastingMode = shadows;
+            surface.AddComponent<MeshCollider>().sharedMesh = mesh;
+        }
+
+        private void BakeNavMesh()
+        {
+            _navMeshSurface = GetComponent<NavMeshSurface>();
+            _navMeshSurface.collectObjects = CollectObjects.Children; // only the level geometry
+            _navMeshSurface.BuildNavMesh();
+        }
+
+        private void PlacePlayer(LevelSpace space)
+        {
+            var controller = _player.GetComponent<CharacterController>();
+            if (controller != null) controller.enabled = false;
+
+            _player.transform.position = ToWorld(space.CellCenter(Layout.PlayerStart, _playerSpawnHeight));
+
+            if (controller != null) controller.enabled = true;
+        }
+
+        private void PlaceChests(LevelSpace space)
+        {
+            if (_chestPrefab == null) return;
+
+            float push = Mathf.Max(0f, space.CellSize / 2f - _chestDistanceFromWall);
+
+            foreach (LevelSpot spot in Layout.Chests)
+            {
+                NVector3 position = space.CellCenter(spot.Cell, _chestHeight);
+                NVector2 pull = LevelSpace.WallPull(Layout, spot.Cell);
+                Quaternion rotation = Quaternion.identity;
+
+                if (pull != NVector2.Zero)
+                {
+                    // The model is authored backwards: its +Z points into the wall, so the lock faces the room
+                    rotation = Quaternion.LookRotation(new Vector3(pull.X, 0f, pull.Y).normalized);
+                    position += new NVector3(pull.X * push, 0f, pull.Y * push); // each component is -1, 0 or 1
+                }
+
+                Spawn(_chestPrefab, position, rotation);
+            }
+        }
+
+        private void PlaceDecor(LevelSpace space, System.Random random)
+        {
+            if (_decorPrefabs == null || _decorPrefabs.Length == 0) return;
+
+            foreach (LevelSpot spot in Layout.Decor)
+            {
+                GameObject prefab = _decorPrefabs[random.Next(_decorPrefabs.Length)];
+                if (prefab == null) continue;
+
+                // Keep the prefab's own rotation so it stands upright, then spin it around world Y
+                GameObject decor = Instantiate(prefab, ToWorld(space.CellCenter(spot.Cell)), prefab.transform.rotation, transform);
+                decor.transform.Rotate(0f, Range(random, 0f, 360f), 0f, Space.World);
+                decor.transform.localScale *= Range(random, _decorScaleRange.x, _decorScaleRange.y);
+            }
+        }
+
+        private void SpawnEnemies(LevelSpace space)
+        {
+            if (_enemyPrefab == null) return;
+
+            foreach (LevelSpot spot in Layout.Enemies)
+            {
+                Spawn(_enemyPrefab, space.CellCenter(spot.Cell), Quaternion.identity);
+            }
+        }
+
+        private void FitMapCamera(LevelSpace space)
+        {
+            if (_mapCamera == null) return;
+
+            MapFrame frame = space.FitMap(Layout.Min, Layout.Max, _mapCamera.aspect, _mapMargin);
+            Vector3 center = ToWorld(new NVector3(frame.CenterX, 0f, frame.CenterZ));
+
+            _mapCamera.transform.position = new Vector3(center.x, _mapCamera.transform.position.y, center.z);
+            _mapCamera.orthographicSize = frame.OrthographicSize;
+        }
+
+        /// <summary>Spawns a prefab that needs injection (exit, chests, enemies).</summary>
+        private void Spawn(GameObject prefab, NVector3 levelPosition, Quaternion rotation)
+        {
+            if (prefab == null) return;
+            _resolver.Instantiate(prefab, ToWorld(levelPosition), transform.rotation * rotation);
+        }
+
+        private Vector3 ToWorld(NVector3 levelPosition) =>
+            transform.TransformPoint(new Vector3(levelPosition.X, levelPosition.Y, levelPosition.Z));
+
+        private static float Range(System.Random random, float min, float max) =>
+            min + (float)random.NextDouble() * (max - min);
+
+        private static List<Vector3> ToUnity(List<NVector3> source)
+        {
+            var result = new List<Vector3>(source.Count);
+            foreach (NVector3 v in source) result.Add(new Vector3(v.X, v.Y, v.Z));
+            return result;
+        }
+
+        private static List<Vector2> ToUnity(List<NVector2> source)
+        {
+            var result = new List<Vector2>(source.Count);
+            foreach (NVector2 v in source) result.Add(new Vector2(v.X, v.Y));
+            return result;
+        }
+    }
+}
