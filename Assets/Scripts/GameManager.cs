@@ -18,13 +18,16 @@ public class GameManager : MonoBehaviour, IGameFlow
     private RunState _runState;
     private ISaveService _saveService;
     private PlayerInputReader _input;
+    private IRunSeedProvider _seedProvider;
 
     [Inject]
-    public void Construct(RunState runState, ISaveService saveService, PlayerInputReader input)
+    public void Construct(RunState runState, ISaveService saveService, PlayerInputReader input,
+        IRunSeedProvider seedProvider)
     {
         _runState = runState;
         _saveService = saveService;
         _input = input;
+        _seedProvider = seedProvider;
     }
 
     private void Start()
@@ -80,7 +83,7 @@ public class GameManager : MonoBehaviour, IGameFlow
         Cursor.visible = true;
 
         // Game completed: clear the save (next run starts at floor 100)
-        _runState.StartNewRun();
+        _runState.StartNewRun(_seedProvider.NextRunSeed());
         _saveService.Clear();
     }
 
@@ -112,13 +115,13 @@ public class GameManager : MonoBehaviour, IGameFlow
         if (gameOverPanel != null) gameOverPanel.SetActive(true);
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
-        _runState.StartNewRun();
+        _runState.StartNewRun(_seedProvider.NextRunSeed());
         _saveService.Clear();
     }
 
     public void RestartGame()
     {
-        _runState.StartNewRun();
+        _runState.StartNewRun(_seedProvider.NextRunSeed());
         _saveService.Clear();
         Time.timeScale = 1f;
         if (UnityEngine.EventSystems.EventSystem.current != null)

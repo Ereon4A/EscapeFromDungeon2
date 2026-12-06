@@ -22,10 +22,11 @@ namespace EscapeFromDungeon.Tests
         public void StartNewRun_ResetsEverything()
         {
             var state = new RunState();
-            state.Restore(5, 3, 2, true);
+            state.Restore(11, 5, 3, 2, true);
 
-            state.StartNewRun();
+            state.StartNewRun(77);
 
+            Assert.That(state.RunSeed, Is.EqualTo(77));
             Assert.That(state.CurrentFloor, Is.EqualTo(RunState.StartingFloor));
             Assert.That(state.Batteries, Is.Zero);
             Assert.That(state.Adrenaline, Is.Zero);
@@ -50,11 +51,25 @@ namespace EscapeFromDungeon.Tests
         public void DescendFloor_FromLastFloor_Escapes()
         {
             var state = new RunState();
-            state.Restore(1, 0, 0, false);
+            state.Restore(0, 1, 0, 0, false);
 
             state.DescendFloor();
 
             Assert.That(state.HasEscaped, Is.True);
+        }
+
+        [Test]
+        public void DescendFloor_KeepsRunSeedButChangesFloorSeed()
+        {
+            var state = new RunState();
+            state.StartNewRun(12345);
+            int seedBefore = state.FloorSeed;
+
+            state.DescendFloor();
+
+            Assert.That(state.RunSeed, Is.EqualTo(12345));
+            Assert.That(state.FloorSeed, Is.Not.EqualTo(seedBefore));
+            Assert.That(state.FloorSeed, Is.EqualTo(FloorSeeds.For(12345, RunState.StartingFloor - 1)));
         }
 
         [Test]
@@ -100,8 +115,8 @@ namespace EscapeFromDungeon.Tests
         {
             var state = new RunState();
 
-            Assert.Throws<ArgumentOutOfRangeException>(() => state.Restore(10, -1, 0, false));
-            Assert.Throws<ArgumentOutOfRangeException>(() => state.Restore(10, 0, -1, false));
+            Assert.Throws<ArgumentOutOfRangeException>(() => state.Restore(0, 10, -1, 0, false));
+            Assert.Throws<ArgumentOutOfRangeException>(() => state.Restore(0, 10, 0, -1, false));
         }
     }
 }

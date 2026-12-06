@@ -33,6 +33,7 @@ public class CaveGenerator : MonoBehaviour
 
     private RunState _runState;
     private IObjectResolver _resolver; // Spawns prefabs that need injection (exit, chests)
+    private System.Random _random; // Seeded per floor; never use UnityEngine.Random in generation
 
     [Inject]
     public void Construct(RunState runState, IObjectResolver resolver)
@@ -50,6 +51,8 @@ public class CaveGenerator : MonoBehaviour
 
     void GenerateMap()
     {
+        // Same floor seed -> same cave, so Continue (and later every client) rebuilds the same level
+        _random = new System.Random(_runState.FloorSeed);
         map = new int[width, height];
         RandomFillMap();
 
@@ -83,7 +86,7 @@ public class CaveGenerator : MonoBehaviour
                 }
                 else
                 {
-                    map[x, y] = (Random.Range(0, 100) < randomFillPercent) ? 1 : 0;
+                    map[x, y] = (_random.Next(0, 100) < randomFillPercent) ? 1 : 0;
                 }
             }
         }
@@ -278,7 +281,7 @@ public class CaveGenerator : MonoBehaviour
         if (floorTiles.Count == 0) return;
 
         // 2. "Graph diameter" algorithm (double BFS)
-        Vector2Int randomStart = floorTiles[Random.Range(0, floorTiles.Count)];
+        Vector2Int randomStart = floorTiles[_random.Next(0, floorTiles.Count)];
 
         // First wave: find one end of the maze (exit)
         Vector2Int exitTile = FindFurthestTile(randomStart);
@@ -460,9 +463,9 @@ public class CaveGenerator : MonoBehaviour
 
                 if (map[x, y] == 0 && !occupiedPoints.Contains(currentTile))
                 {
-                    if (Random.Range(0, 100) < decorChance)
+                    if (_random.Next(0, 100) < decorChance)
                     {
-                        GameObject randomDecor = decorPrefabs[Random.Range(0, decorPrefabs.Length)];
+                        GameObject randomDecor = decorPrefabs[_random.Next(0, decorPrefabs.Length)];
 
                         // Place directly on the floor (Y = 0f)
                         Vector3 spawnPos = new Vector3(-width / 2 + x, 0f, -height / 2 + y);
@@ -471,10 +474,10 @@ public class CaveGenerator : MonoBehaviour
                         GameObject spawnedDecor = Instantiate(randomDecor, spawnPos, randomDecor.transform.rotation, this.transform);
 
                         // Random rotation around the world Y axis only
-                        spawnedDecor.transform.Rotate(0, Random.Range(0f, 360f), 0, Space.World);
+                        spawnedDecor.transform.Rotate(0, RandomRange(0f, 360f), 0, Space.World);
 
                         // Random size (30% to 60% of the original) for variety
-                        float randomScale = Random.Range(0.3f, 0.6f);
+                        float randomScale = RandomRange(0.3f, 0.6f);
                         spawnedDecor.transform.localScale = spawnedDecor.transform.localScale * randomScale;
 
                         occupiedPoints.Add(currentTile);
@@ -482,5 +485,11 @@ public class CaveGenerator : MonoBehaviour
                 }
             }
         }
+    }
+
+    // Float in [min, max) from the seeded generator
+    float RandomRange(float min, float max)
+    {
+        return min + (float)_random.NextDouble() * (max - min);
     }
 }

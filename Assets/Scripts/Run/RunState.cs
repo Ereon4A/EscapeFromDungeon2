@@ -10,27 +10,35 @@ namespace EscapeFromDungeon.Run
     {
         public const int StartingFloor = 100;
 
+        /// <summary>Seed chosen when the run starts. Every floor layout is derived from it.</summary>
+        public int RunSeed { get; private set; }
+
         public int CurrentFloor { get; private set; } = StartingFloor;
         public int Batteries { get; private set; }
         public int Adrenaline { get; private set; }
         public bool HasMap { get; private set; }
 
+        /// <summary>Seed for generating the current floor.</summary>
+        public int FloorSeed => FloorSeeds.For(RunSeed, CurrentFloor);
+
         /// <summary>True once the players have climbed past the last floor.</summary>
         public bool HasEscaped => CurrentFloor <= 0;
 
-        public void StartNewRun()
+        public void StartNewRun(int runSeed)
         {
+            RunSeed = runSeed;
             CurrentFloor = StartingFloor;
             Batteries = 0;
             Adrenaline = 0;
             HasMap = false;
         }
 
-        public void Restore(int floor, int batteries, int adrenaline, bool hasMap)
+        public void Restore(int runSeed, int floor, int batteries, int adrenaline, bool hasMap)
         {
             if (batteries < 0) throw new ArgumentOutOfRangeException(nameof(batteries));
             if (adrenaline < 0) throw new ArgumentOutOfRangeException(nameof(adrenaline));
 
+            RunSeed = runSeed;
             CurrentFloor = floor;
             Batteries = batteries;
             Adrenaline = adrenaline;

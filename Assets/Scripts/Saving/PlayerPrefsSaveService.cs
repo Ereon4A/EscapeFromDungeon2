@@ -9,6 +9,7 @@ namespace EscapeFromDungeon.Saving
     /// </summary>
     public sealed class PlayerPrefsSaveService : ISaveService
     {
+        private readonly string _runSeedKey;
         private readonly string _floorKey;
         private readonly string _batteriesKey;
         private readonly string _adrenalineKey;
@@ -22,6 +23,7 @@ namespace EscapeFromDungeon.Saving
         /// <param name="keyPrefix">Prepended to every key; lets tests use their own keys.</param>
         public PlayerPrefsSaveService(string keyPrefix)
         {
+            _runSeedKey = keyPrefix + "SavedRunSeed";
             _floorKey = keyPrefix + "SavedFloor";
             _batteriesKey = keyPrefix + "SavedBatteries";
             _adrenalineKey = keyPrefix + "SavedAdrenaline";
@@ -32,6 +34,7 @@ namespace EscapeFromDungeon.Saving
 
         public void Save(RunState runState)
         {
+            PlayerPrefs.SetInt(_runSeedKey, runState.RunSeed);
             PlayerPrefs.SetInt(_floorKey, runState.CurrentFloor);
             PlayerPrefs.SetInt(_batteriesKey, runState.Batteries);
             PlayerPrefs.SetInt(_adrenalineKey, runState.Adrenaline);
@@ -43,7 +46,9 @@ namespace EscapeFromDungeon.Saving
         {
             if (!HasSave) return false;
 
+            // Saves from before seeds existed have no seed key and fall back to 0
             runState.Restore(
+                PlayerPrefs.GetInt(_runSeedKey, 0),
                 PlayerPrefs.GetInt(_floorKey, RunState.StartingFloor),
                 Mathf.Max(0, PlayerPrefs.GetInt(_batteriesKey, 0)),
                 Mathf.Max(0, PlayerPrefs.GetInt(_adrenalineKey, 0)),
@@ -53,6 +58,7 @@ namespace EscapeFromDungeon.Saving
 
         public void Clear()
         {
+            PlayerPrefs.DeleteKey(_runSeedKey);
             PlayerPrefs.DeleteKey(_floorKey);
             PlayerPrefs.DeleteKey(_batteriesKey);
             PlayerPrefs.DeleteKey(_adrenalineKey);

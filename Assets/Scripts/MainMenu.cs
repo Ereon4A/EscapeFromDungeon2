@@ -13,12 +13,14 @@ public class MainMenu : MonoBehaviour
 
     private RunState _runState;
     private ISaveService _saveService;
+    private IRunSeedProvider _seedProvider;
 
     [Inject]
-    public void Construct(RunState runState, ISaveService saveService)
+    public void Construct(RunState runState, ISaveService saveService, IRunSeedProvider seedProvider)
     {
         _runState = runState;
         _saveService = saveService;
+        _seedProvider = seedProvider;
     }
 
     private void Start()
@@ -38,7 +40,7 @@ public class MainMenu : MonoBehaviour
     public void NewGame()
     {
         // Start a fresh run and overwrite the old save
-        _runState.StartNewRun();
+        _runState.StartNewRun(_seedProvider.NextRunSeed());
         _saveService.Save(_runState);
 
         SceneManager.LoadScene("SampleScene");
@@ -49,7 +51,7 @@ public class MainMenu : MonoBehaviour
     {
         if (!_saveService.TryLoad(_runState))
         {
-            _runState.StartNewRun();
+            _runState.StartNewRun(_seedProvider.NextRunSeed());
         }
 
         SceneManager.LoadScene("SampleScene");

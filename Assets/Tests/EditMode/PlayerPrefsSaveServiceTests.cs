@@ -11,6 +11,7 @@ namespace EscapeFromDungeon.Tests
     public class PlayerPrefsSaveServiceTests
     {
         private const string Prefix = "EfdTests_";
+        private const string FloorKey = Prefix + "SavedFloor";
         private const string UnrelatedKey = Prefix + "MouseSensitivity";
 
         private PlayerPrefsSaveService _service;
@@ -41,7 +42,7 @@ namespace EscapeFromDungeon.Tests
         public void SaveThenTryLoad_RestoresSameState()
         {
             var saved = new RunState();
-            saved.Restore(42, 3, 2, true);
+            saved.Restore(-987654, 42, 3, 2, true);
             _service.Save(saved);
 
             var loaded = new RunState();
@@ -49,6 +50,7 @@ namespace EscapeFromDungeon.Tests
 
             Assert.That(result, Is.True);
             Assert.That(_service.HasSave, Is.True);
+            Assert.That(loaded.RunSeed, Is.EqualTo(-987654));
             Assert.That(loaded.CurrentFloor, Is.EqualTo(42));
             Assert.That(loaded.Batteries, Is.EqualTo(3));
             Assert.That(loaded.Adrenaline, Is.EqualTo(2));
@@ -59,13 +61,28 @@ namespace EscapeFromDungeon.Tests
         public void TryLoad_WithoutSave_ReturnsFalseAndKeepsState()
         {
             var state = new RunState();
-            state.Restore(7, 1, 1, false);
+            state.Restore(5, 7, 1, 1, false);
 
             bool result = _service.TryLoad(state);
 
             Assert.That(result, Is.False);
             Assert.That(state.CurrentFloor, Is.EqualTo(7));
             Assert.That(state.Batteries, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void TryLoad_SaveWithoutSeed_LoadsWithSeedZero()
+        {
+            // A save written before run seeds existed: only the floor and items
+            PlayerPrefs.SetInt(FloorKey, 60);
+
+            var state = new RunState();
+            state.StartNewRun(999);
+            bool result = _service.TryLoad(state);
+
+            Assert.That(result, Is.True);
+            Assert.That(state.CurrentFloor, Is.EqualTo(60));
+            Assert.That(state.RunSeed, Is.Zero);
         }
 
         [Test]
