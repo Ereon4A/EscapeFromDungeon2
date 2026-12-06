@@ -8,7 +8,9 @@ namespace EscapeFromDungeon.Generation
         Start,
         Room,
         Corridor,
-        Exit
+        Exit,
+        /// <summary>The floor's hub with the glowing tree. Generation grows outwards from it.</summary>
+        Heart
     }
 
     public enum TileKind
@@ -27,7 +29,8 @@ namespace EscapeFromDungeon.Generation
         Exit,
         Chest,
         Enemy,
-        Decor
+        Decor,
+        Tree
     }
 
     /// <summary>A doorway cell and the side it opens to.</summary>

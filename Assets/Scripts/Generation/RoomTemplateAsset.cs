@@ -18,7 +18,7 @@ namespace EscapeFromDungeon.Generation
         [Tooltip("How many times this room may appear on one floor. 0 = unlimited.")]
         [SerializeField, Min(0)] private int _maxPerFloor;
 
-        [Tooltip("# wall, . floor, D doorway, space empty. Markers on floor: P start, X exit, C chest, E enemy, o decor. The first line is north.")]
+        [Tooltip("# wall, . floor, D doorway, space empty. Markers on floor: P start, X exit, C chest, E enemy, o decor, T tree (Heart only). The first line is north.")]
         [SerializeField, TextArea(7, 30)] private string _layout = "";
 
         public RoomKind Kind => _kind;

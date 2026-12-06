@@ -68,7 +68,10 @@ namespace EscapeFromDungeon.Generation
         public int StartRoom { get; }
         public int ExitRoom { get; }
 
-        /// <summary>Room in the middle of the room graph (smallest distance to the farthest room).</summary>
+        /// <summary>
+        /// The Heart room when the templates have one; otherwise the room in the middle of the room graph
+        /// (smallest distance to the farthest room).
+        /// </summary>
         public int CenterRoom { get; }
 
         /// <summary>Steps through the room graph from the start room, per room index.</summary>
@@ -79,6 +82,10 @@ namespace EscapeFromDungeon.Generation
 
         public Cell PlayerStart { get; }
         public Cell Exit { get; }
+
+        /// <summary>Where the glowing tree stands, or null when the floor has no Heart room.</summary>
+        public Cell? Tree { get; }
+
         public IReadOnlyList<LevelSpot> Chests { get; }
         public IReadOnlyList<LevelSpot> Enemies { get; }
         public IReadOnlyList<LevelSpot> Decor { get; }
@@ -96,7 +103,7 @@ namespace EscapeFromDungeon.Generation
             Dictionary<Cell, TileKind> tiles,
             int startRoom, int exitRoom, int centerRoom,
             IReadOnlyList<int> distanceFromStart, IReadOnlyList<int> distanceFromCenter,
-            Cell playerStart, Cell exit,
+            Cell playerStart, Cell exit, Cell? tree,
             IReadOnlyList<LevelSpot> chests, IReadOnlyList<LevelSpot> enemies, IReadOnlyList<LevelSpot> decor,
             Cell min, Cell max)
         {
@@ -110,6 +117,7 @@ namespace EscapeFromDungeon.Generation
             DistanceFromCenter = distanceFromCenter;
             PlayerStart = playerStart;
             Exit = exit;
+            Tree = tree;
             Chests = chests;
             Enemies = enemies;
             Decor = decor;

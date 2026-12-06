@@ -17,9 +17,9 @@ MonoBehaviour:
   _maxPerFloor: 2
   _layout: '###D#####
 
-    #.......#
+    #C......#
 
-    #.C.....D
+    #.......D
 
     #.....o.#
 

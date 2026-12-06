@@ -23,9 +23,21 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 1ad67f88a0e8eaf4391864dc7d31e698, type: 2}
   - {fileID: 11400000, guid: fcba8bc40231e97488e6bc58acad508d, type: 2}
   - {fileID: 11400000, guid: d13930112d71b484ebe97bbbab7d1ab9, type: 2}
+  - {fileID: 11400000, guid: faf2d04ca431f0242a159b80e1bbb805, type: 2}
+  - {fileID: 11400000, guid: 30a49015fe6f3124c87ae6388114ab9d, type: 2}
+  - {fileID: 11400000, guid: 3d364079f7a5bf94a808104b458fbe5c, type: 2}
+  - {fileID: 11400000, guid: ffec7228871929c40870e0abb7ef8661, type: 2}
+  - {fileID: 11400000, guid: 4c8645e4a48542c4c94bac47e2b1f3c2, type: 2}
+  - {fileID: 11400000, guid: 6c0feb5da13fd2848a03f8f04d1851e1, type: 2}
+  - {fileID: 11400000, guid: b9e2676e121dee540ae6032508994554, type: 2}
   _minRooms: 35
   _maxRooms: 50
   _chestCount: 4
   _enemyCount: 1
   _minEnemyDistanceFromStart: 2
+  _loopCount: 4
+  _minLoopDistance: 4
+  _maxLoopCorridorLength: 20
+  _maxCorridorChain: 2
+  _compactness: 2
   _maxAttempts: 20

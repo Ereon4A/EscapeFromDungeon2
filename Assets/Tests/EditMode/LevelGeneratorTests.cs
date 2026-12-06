@@ -60,8 +60,11 @@ namespace EscapeFromDungeon.Tests
         {
             for (int seed = 0; seed < SeedsToCheck; seed++)
             {
-                int rooms = Generate(seed).Rooms.Count;
-                Assert.That(rooms, Is.InRange(12, 20), $"seed {seed}");
+                LevelLayout layout = Generate(seed);
+                int loopCorridors = layout.Rooms.Count(IsLoopCorridor);
+
+                Assert.That(layout.Rooms.Count - loopCorridors, Is.InRange(12, 20), $"seed {seed}");
+                Assert.That(loopCorridors, Is.LessThanOrEqualTo(Settings().LoopCount), $"seed {seed}");
             }
         }
 
@@ -173,6 +176,27 @@ namespace EscapeFromDungeon.Tests
         }
 
         [Test]
+        public void Chests_AreInRoomsNotCorridors_AndLeanTowardsTheFarSide()
+        {
+            double depth = 0;
+            int chests = 0;
+            for (int seed = 0; seed < SeedsToCheck; seed++)
+            {
+                LevelLayout layout = Generate(seed);
+                int farthest = layout.DistanceFromStart.Max();
+                foreach (LevelSpot chest in layout.Chests)
+                {
+                    Assert.That(layout.Rooms[chest.Room].Kind, Is.Not.EqualTo(RoomKind.Corridor), $"seed {seed}");
+                    depth += (double)layout.DistanceFromStart[chest.Room] / farthest;
+                    chests++;
+                }
+            }
+
+            // 0 = next to the start, 1 = as far as the exit
+            Assert.That(depth / chests, Is.GreaterThan(0.6));
+        }
+
+        [Test]
         public void Enemies_SpawnAwayFromTheStart()
         {
             for (int seed = 0; seed < SeedsToCheck; seed++)
@@ -187,14 +211,106 @@ namespace EscapeFromDungeon.Tests
         }
 
         [Test]
-        public void CenterDistances_AreZeroAtTheCenterAndCoverEveryRoom()
+        public void Heart_IsTheCenterAndHoldsTheTree()
         {
-            LevelLayout layout = Generate(77);
+            for (int seed = 0; seed < SeedsToCheck; seed++)
+            {
+                LevelLayout layout = Generate(seed);
+                PlacedRoom heart = layout.Rooms[layout.CenterRoom];
 
-            Assert.That(layout.DistanceFromCenter[layout.CenterRoom], Is.Zero);
-            Assert.That(layout.DistanceFromCenter.All(d => d >= 0), Is.True, "every room is connected");
-            Assert.That(layout.DistanceFromCenter.Max(), Is.LessThanOrEqualTo(layout.DistanceFromStart.Max()),
-                "the center is never farther from the edge than the start is");
+                Assert.That(heart.Kind, Is.EqualTo(RoomKind.Heart), $"seed {seed}");
+                Assert.That(layout.Rooms.Count(r => r.Kind == RoomKind.Heart), Is.EqualTo(1), $"seed {seed}");
+                Assert.That(layout.DistanceFromCenter[layout.CenterRoom], Is.Zero);
+                Assert.That(layout.DistanceFromCenter.All(d => d >= 0), Is.True, "every room is connected");
+
+                Assert.That(layout.Tree.HasValue, Is.True);
+                Assert.That(layout.GetTile(layout.Tree.Value), Is.EqualTo(TileKind.Floor));
+                Assert.That(heart.Shape.OccupiedCells.Select(heart.ToLevel), Does.Contain(layout.Tree.Value));
+            }
+        }
+
+        [Test]
+        public void Start_IsNotNextToTheHeart()
+        {
+            int nearHeart = Enumerable.Range(0, SeedsToCheck)
+                .Select(Generate)
+                .Count(layout => layout.DistanceFromCenter[layout.StartRoom] < 2);
+
+            Assert.That(nearHeart, Is.LessThan(SeedsToCheck / 20), "the start belongs on the outskirts");
+        }
+
+        [Test]
+        public void Loops_GiveAlmostEveryFloorCircuits()
+        {
+            int withLoops = 0;
+            for (int seed = 0; seed < SeedsToCheck; seed++)
+            {
+                LevelLayout layout = Generate(seed);
+                // A tree has rooms - 1 connections; every extra one closes a circuit
+                int circuits = layout.Connections.Count - (layout.Rooms.Count - 1);
+
+                Assert.That(circuits, Is.InRange(0, Settings().LoopCount), $"seed {seed}");
+                if (circuits > 0) withLoops++;
+            }
+
+            Assert.That(withLoops, Is.GreaterThanOrEqualTo(SeedsToCheck * 9 / 10));
+        }
+
+        [Test]
+        public void CorridorChains_StayShort()
+        {
+            int limit = Settings().MaxCorridorChain;
+            for (int seed = 0; seed < SeedsToCheck; seed++)
+            {
+                LevelLayout layout = Generate(seed);
+                var neighbours = Neighbours(layout);
+
+                for (int room = 0; room < layout.Rooms.Count; room++)
+                {
+                    if (layout.Rooms[room].Kind != RoomKind.Corridor || IsLoopCorridor(layout.Rooms[room])) continue;
+
+                    // Walking only through corridors, a real room is never more than `limit` steps away
+                    var distance = new Dictionary<int, int> { [room] = 0 };
+                    var queue = new Queue<int>();
+                    queue.Enqueue(room);
+                    int toRoom = int.MaxValue;
+
+                    while (queue.Count > 0)
+                    {
+                        int current = queue.Dequeue();
+                        if (layout.Rooms[current].Kind != RoomKind.Corridor)
+                        {
+                            toRoom = distance[current];
+                            break;
+                        }
+
+                        foreach (int next in neighbours[current])
+                        {
+                            if (distance.ContainsKey(next)) continue;
+                            distance[next] = distance[current] + 1;
+                            queue.Enqueue(next);
+                        }
+                    }
+
+                    Assert.That(toRoom, Is.LessThanOrEqualTo(limit), $"seed {seed}: corridor {room}");
+                }
+            }
+        }
+
+        [Test]
+        public void WithoutHeartTemplate_StartIsTheRootAndThereIsNoTree()
+        {
+            GenerationSettings settings = Settings();
+            settings.Templates = settings.Templates.Where(t => t.Kind != RoomKind.Heart).ToList();
+
+            for (int seed = 0; seed < 50; seed++)
+            {
+                LevelLayout layout = new LevelGenerator().Generate(seed, settings);
+
+                Assert.That(layout.StartRoom, Is.Zero);
+                Assert.That(layout.Tree.HasValue, Is.False);
+                Assert.That(layout.Rooms[layout.ExitRoom].Kind, Is.EqualTo(RoomKind.Exit));
+            }
         }
 
         [Test]
@@ -217,6 +333,21 @@ namespace EscapeFromDungeon.Tests
             settings.Templates = settings.Templates.Where(t => t.Kind != RoomKind.Exit).ToList();
 
             Assert.Throws<ArgumentException>(() => new LevelGenerator().Generate(1, settings));
+        }
+
+        private static bool IsLoopCorridor(PlacedRoom room) =>
+            room.Template.Name.StartsWith(LevelGenerator.LoopCorridorPrefix, StringComparison.Ordinal);
+
+        private static List<int>[] Neighbours(LevelLayout layout)
+        {
+            var neighbours = new List<int>[layout.Rooms.Count];
+            for (int i = 0; i < neighbours.Length; i++) neighbours[i] = new List<int>();
+            foreach (RoomConnection connection in layout.Connections)
+            {
+                neighbours[connection.RoomA].Add(connection.RoomB);
+                neighbours[connection.RoomB].Add(connection.RoomA);
+            }
+            return neighbours;
         }
 
         private static string Signature(LevelLayout layout)

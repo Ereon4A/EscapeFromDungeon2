@@ -12,7 +12,7 @@ namespace EscapeFromDungeon.Tests
         {
             RoomTemplate room = RoomTemplateParser.Parse("Test", RoomKind.Room, @"
 #D#
-#C#
+#E#
 ###");
 
             Assert.That(room.Width, Is.EqualTo(3));
@@ -21,7 +21,7 @@ namespace EscapeFromDungeon.Tests
             Assert.That(room.GetTile(new Cell(1, 2)), Is.EqualTo(TileKind.Door));
             Assert.That(room.GetTile(new Cell(1, 1)), Is.EqualTo(TileKind.Floor));
             Assert.That(room.GetTile(new Cell(0, 0)), Is.EqualTo(TileKind.Wall));
-            Assert.That(room.Markers.Single().Kind, Is.EqualTo(MarkerKind.Chest));
+            Assert.That(room.Markers.Single().Kind, Is.EqualTo(MarkerKind.Enemy));
             Assert.That(room.Markers.Single().Position, Is.EqualTo(new Cell(1, 1)));
         }
 
@@ -104,6 +104,64 @@ D.D
             Assert.Throws<FormatException>(() => RoomTemplateParser.Parse("Test", RoomKind.Room, @"
 #D#
 #X#
+###"));
+        }
+
+        [Test]
+        public void Parse_ChestInTheOpen_Throws()
+        {
+            Assert.Throws<FormatException>(() => RoomTemplateParser.Parse("Test", RoomKind.Room, @"
+##D##
+#...#
+#.C.#
+#...#
+#####"));
+        }
+
+        [Test]
+        public void Parse_ChestInAPassage_Throws()
+        {
+            Assert.Throws<FormatException>(() => RoomTemplateParser.Parse("Test", RoomKind.Room, @"
+#####
+D.C.D
+#####"));
+        }
+
+        [Test]
+        public void Parse_DecorNextToADoorway_Throws()
+        {
+            Assert.Throws<FormatException>(() => RoomTemplateParser.Parse("Test", RoomKind.Room, @"
+##D##
+#.o.#
+#...#
+#####"));
+        }
+
+        [Test]
+        public void Parse_ChestInACornerOrNiche_IsFine()
+        {
+            Assert.DoesNotThrow(() => RoomTemplateParser.Parse("Test", RoomKind.Room, @"
+##D##
+#...#
+#C#C#
+#####"));
+        }
+
+        [Test]
+        public void Parse_HeartWithoutTree_Throws()
+        {
+            Assert.Throws<FormatException>(() => RoomTemplateParser.Parse("Test", RoomKind.Heart, @"
+#D#
+#.#
+###"));
+        }
+
+        [Test]
+        public void Parse_TreeOutsideHeart_Throws()
+        {
+            Assert.Throws<FormatException>(() => RoomTemplateParser.Parse("Test", RoomKind.Room, @"
+#D#
+#T#
 ###"));
         }
 

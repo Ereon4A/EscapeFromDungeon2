@@ -65,14 +65,14 @@ namespace EscapeFromDungeon.Tests
         {
             RoomTemplate template = RoomTemplateParser.Parse("Test", RoomKind.Room, @"
 #D###
-#C..#
+#E..#
 #####");
 
             for (int rotation = 0; rotation < 4; rotation++)
             {
                 var shape = new RoomShape(template, rotation);
-                Marker chest = shape.Markers.Single();
-                Assert.That(shape.GetTile(chest.Position), Is.EqualTo(TileKind.Floor), $"rotation {rotation}");
+                Marker marker = shape.Markers.Single();
+                Assert.That(shape.GetTile(marker.Position), Is.EqualTo(TileKind.Floor), $"rotation {rotation}");
             }
         }
     }

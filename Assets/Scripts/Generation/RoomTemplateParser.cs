@@ -9,9 +9,11 @@ namespace EscapeFromDungeon.Generation
     ///   #  wall          .  floor         D  doorway (on the room's outer edge)
     ///   (space) empty, not part of the room (lets you draw L-shaped rooms)
     ///   P  player start  X  exit          C  chest     E  enemy     o  decor
+    ///   T  tree (only in the Heart room)
     ///
     /// Markers stand on floor. A doorway must have exactly one side facing outside the room
-    /// and floor on the opposite side.
+    /// and floor on the opposite side. C and o may not block a doorway or a one-cell passage,
+    /// and C stands against a wall.
     /// </summary>
     public static class RoomTemplateParser
     {
@@ -68,6 +70,7 @@ namespace EscapeFromDungeon.Generation
                 case 'C': markers.Add(new Marker(cell, MarkerKind.Chest)); return TileKind.Floor;
                 case 'E': markers.Add(new Marker(cell, MarkerKind.Enemy)); return TileKind.Floor;
                 case 'o': markers.Add(new Marker(cell, MarkerKind.Decor)); return TileKind.Floor;
+                case 'T': markers.Add(new Marker(cell, MarkerKind.Tree)); return TileKind.Floor;
                 default: throw Error(name, $"unknown character '{c}' at {cell}");
             }
         }
@@ -123,6 +126,12 @@ namespace EscapeFromDungeon.Generation
                 }
             }
 
+            foreach (Marker marker in markers)
+            {
+                if (marker.Kind == MarkerKind.Chest || marker.Kind == MarkerKind.Decor)
+                    ValidateProp(name, tiles, width, height, marker);
+            }
+
             int starts = Count(markers, MarkerKind.PlayerStart);
             int exits = Count(markers, MarkerKind.Exit);
 
@@ -130,6 +139,39 @@ namespace EscapeFromDungeon.Generation
             if (kind != RoomKind.Start && starts > 0) throw Error(name, "'P' is only allowed in a Start room");
             if (kind == RoomKind.Exit && exits != 1) throw Error(name, "an Exit room needs exactly one 'X'");
             if (kind != RoomKind.Exit && exits > 0) throw Error(name, "'X' is only allowed in an Exit room");
+
+            int trees = Count(markers, MarkerKind.Tree);
+            if (kind == RoomKind.Heart && trees != 1) throw Error(name, "a Heart room needs exactly one 'T'");
+            if (kind != RoomKind.Heart && trees > 0) throw Error(name, "'T' is only allowed in a Heart room");
+        }
+
+        /// <summary>
+        /// Chests and decor must never block the way: not next to a doorway and not inside a
+        /// one-cell passage. A chest also needs a wall to stand against (corner and niche are fine).
+        /// </summary>
+        private static void ValidateProp(string name, TileKind[,] tiles, int width, int height, Marker marker)
+        {
+            char symbol = marker.Kind == MarkerKind.Chest ? 'C' : 'o';
+            var wall = new bool[4];
+            int walls = 0;
+
+            for (int d = 0; d < 4; d++)
+            {
+                TileKind next = GetTile(tiles, width, height, marker.Position.Step((Direction)d));
+                if (next == TileKind.Door)
+                    throw Error(name, $"'{symbol}' at {marker.Position} stands next to a doorway and would block it");
+
+                wall[d] = next == TileKind.Wall;
+                if (wall[d]) walls++;
+            }
+
+            bool northSouth = wall[(int)Direction.North] && wall[(int)Direction.South];
+            bool eastWest = wall[(int)Direction.East] && wall[(int)Direction.West];
+            if (walls == 2 && (northSouth || eastWest))
+                throw Error(name, $"'{symbol}' at {marker.Position} stands in a one-cell passage and would block it");
+
+            if (marker.Kind == MarkerKind.Chest && walls == 0)
+                throw Error(name, $"'C' at {marker.Position} needs a wall behind it, put it against a wall or in a corner");
         }
 
         private static int Count(List<Marker> markers, MarkerKind kind)
