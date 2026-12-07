@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86b8d02dfa2548f4abd25078ca93eac4, type: 3}
+  m_Name: OldMasonry
+  m_EditorClassIdentifier: EscapeFromDungeon::EscapeFromDungeon.Generation.DepthZone
+  _displayName: Old Masonry
+  _fromFloor: 50
+  _toFloor: 26
+  _config: {fileID: 11400000, guid: 9a8f13c7faa054746b71a563659c768e, type: 2}
+  _extraRoomsAtEnd: 4
+  _floorMaterial: {fileID: 0}
+  _wallMaterial: {fileID: 0}
+  _ceilingMaterial: {fileID: 0}
+  _rootMaterial: {fileID: 0}
+  _trunkMaterial: {fileID: 0}
+  _overrideFog: 1
+  _fogColor: {r: 0.05, g: 0.05, b: 0.05, a: 1}
+  _fogDensity: 0.045
+  _overrideAmbient: 1
+  _ambientColor: {r: 0.05, g: 0.05, b: 0.06, a: 1}
+  _heartLightColor: {r: 0.6, g: 0.85, b: 0.7, a: 1}
+  _heartLightIntensity: 3
+  _heartLightRange: 13
+  _rootThickness: 0.75

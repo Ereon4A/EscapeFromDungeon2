@@ -50,7 +50,8 @@ public class PlayerInventory : MonoBehaviour
         }
 
         UpdateInventoryUI();
-        if (messageText != null) messageText.text = "";
+        // Another Start may already have shown a message (e.g. the floor name), so keep it
+        if (messageText != null && messageTimer <= 0f) messageText.text = "";
         if (mapPanel != null) mapPanel.SetActive(false);
     }
 
@@ -142,9 +143,9 @@ public class PlayerInventory : MonoBehaviour
         UpdateInventoryUI();
     }
 
-    private void ShowMessage(string msg)
+    public void ShowMessage(string msg, float seconds = 3f)
     {
-        if (messageText != null) { messageText.text = msg; messageTimer = 3f; }
+        if (messageText != null) { messageText.text = msg; messageTimer = seconds; }
     }
 
     private void UpdateInventoryUI()

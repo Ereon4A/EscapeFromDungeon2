@@ -20,7 +20,16 @@ namespace EscapeFromDungeon.World
     [RequireComponent(typeof(NavMeshSurface))]
     public class LevelBuilder : MonoBehaviour
     {
+        [Tooltip("Used when there is no zone set, or no zone covers the floor or sets a config.")]
         [SerializeField] private LevelGenerationConfig _config;
+
+        [Tooltip("Depth zones: each band of floors gets its own look and generation rules. Empty = only the config above.")]
+        [SerializeField] private DepthZoneSet _zones;
+
+        [Header("Debug (editor only)")]
+        [Tooltip("Play this scene directly and start on this floor instead of 100. 0 = off. " +
+                 "Ignored when the run comes from the main menu or a save.")]
+        [SerializeField, Range(0, RunState.StartingFloor)] private int _debugStartFloor;
 
         [Header("Space")]
         [Tooltip("Size of one grid cell in metres.")]
@@ -83,6 +92,8 @@ namespace EscapeFromDungeon.World
         private readonly List<Mesh> _meshes = new List<Mesh>();
         private readonly List<MazeGateView> _gateViews = new List<MazeGateView>();
         private Material _gateMaterialInstance;
+        private LevelGenerationConfig _activeConfig;
+        private PlayerInventory _inventory;
 
         public LevelLayout Layout { get; private set; }
 
@@ -92,27 +103,38 @@ namespace EscapeFromDungeon.World
         /// <summary>Open/closed state of the shifting passages; null until the level is built.</summary>
         public MazeGates Gates { get; private set; }
 
-        public ShiftTiming ShiftTiming =>
-            new ShiftTiming(_config.ShiftIntervalMin, _config.ShiftIntervalMax, _config.ShiftWarningSeconds);
+        /// <summary>Depth zone of this floor; null if the floor has none.</summary>
+        public DepthZone Zone { get; private set; }
+
+        public ShiftTiming ShiftTiming => new ShiftTiming(_activeConfig.ShiftIntervalMin,
+            _activeConfig.ShiftIntervalMax, _activeConfig.ShiftWarningSeconds);
 
         public MazeGateView GateView(int gate) => _gateViews[gate];
 
         [Inject]
-        public void Construct(RunState runState, IObjectResolver resolver, PlayerController player)
+        public void Construct(RunState runState, IObjectResolver resolver, PlayerController player,
+            PlayerInventory inventory)
         {
             _runState = runState;
             _resolver = resolver;
             _player = player;
+            _inventory = inventory;
         }
 
         private void Start()
         {
-            Debug.Log($"Welcome to floor {_runState.CurrentFloor}!");
+            ApplyDebugStartFloor();
+            int floor = _runState.CurrentFloor;
+            ApplyZone(floor, out GenerationSettings settings);
+
+            string zoneName = Zone != null ? $" - {Zone.DisplayName}" : "";
+            Debug.Log($"Welcome to floor {floor}{zoneName}!");
+            _inventory.ShowMessage($"Floor {floor}{zoneName}", 4f);
 
             int seed = _runState.FloorSeed;
             Seed = seed;
             var space = new LevelSpace(_cellSize, _wallHeight);
-            Layout = new LevelGenerator().Generate(seed, _config.ToSettings());
+            Layout = new LevelGenerator().Generate(seed, settings);
 
             BuildGeometry(space);
             BuildTree(space); // before the bake, so enemies walk around the trunk
@@ -142,9 +164,71 @@ namespace EscapeFromDungeon.World
             if (_gateMaterialInstance != null) Destroy(_gateMaterialInstance);
         }
 
+        /// <summary>
+        /// When the scene is played directly the run is untouched (seed 0, floor 100): jump to the debug floor once.
+        /// After that the floor has moved on, so descending works as usual.
+        /// </summary>
+        private void ApplyDebugStartFloor()
+        {
+#if UNITY_EDITOR
+            bool untouchedRun = _runState.RunSeed == 0 && _runState.CurrentFloor == RunState.StartingFloor;
+            if (_debugStartFloor <= 0 || !untouchedRun) return;
+
+            _runState.Restore(_runState.RunSeed, _debugStartFloor, _runState.Batteries, _runState.Adrenaline,
+                _runState.HasMap);
+            Debug.Log($"Debug start floor: {_debugStartFloor}.", this);
+#endif
+        }
+
+        /// <summary>
+        /// Picks the depth zone of the floor and lets it override the config, materials, lights and atmosphere.
+        /// Only scene-local values change, so the next floor starts from the inspector values again.
+        /// </summary>
+        private void ApplyZone(int floor, out GenerationSettings settings)
+        {
+            float progress = 0f;
+            Zone = _zones != null ? _zones.Find(floor, out progress) : null;
+            if (_zones != null && Zone == null) Debug.LogWarning($"No depth zone covers floor {floor}; using the default config.", this);
+
+            _activeConfig = Zone != null && Zone.Config != null ? Zone.Config : _config;
+            settings = _activeConfig.ToSettings();
+            if (Zone == null) return;
+
+            int extraRooms = DepthZoneTable.Ramp(Zone.ExtraRoomsAtEnd, progress);
+            settings.MinRooms += extraRooms;
+            settings.MaxRooms += extraRooms;
+
+            if (Zone.FloorMaterial != null) _floorMaterial = Zone.FloorMaterial;
+            if (Zone.WallMaterial != null) _wallMaterial = Zone.WallMaterial;
+            if (Zone.CeilingMaterial != null) _ceilingMaterial = Zone.CeilingMaterial;
+            if (Zone.RootMaterial != null) _rootMaterial = Zone.RootMaterial;
+            if (Zone.TrunkMaterial != null) _trunkMaterial = Zone.TrunkMaterial;
+
+            _heartLightColor = Zone.HeartLightColor;
+            _heartLightIntensity = Zone.HeartLightIntensity;
+            _heartLightRange = Zone.HeartLightRange;
+            _rootMaxRadius *= Zone.RootThickness;
+            _rootMinRadius *= Zone.RootThickness;
+
+            // RenderSettings belong to the scene, which is reloaded for every floor, so nothing leaks between floors
+            if (Zone.OverrideFog)
+            {
+                RenderSettings.fog = true;
+                RenderSettings.fogMode = FogMode.ExponentialSquared;
+                RenderSettings.fogColor = Zone.FogColor;
+                RenderSettings.fogDensity = Zone.FogDensity;
+            }
+
+            if (Zone.OverrideAmbient)
+            {
+                RenderSettings.ambientMode = AmbientMode.Flat;
+                RenderSettings.ambientLight = Zone.AmbientColor;
+            }
+        }
+
         private void BuildGates(LevelSpace space, int seed)
         {
-            Gates = new MazeGates(Layout, seed, _config.ToGateSettings());
+            Gates = new MazeGates(Layout, seed, _activeConfig.ToGateSettings());
             if (Gates.Gates.Count == 0) return;
 
             // One copy of the material, tiled so the stone is not stretched over the slab

@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86b8d02dfa2548f4abd25078ca93eac4, type: 3}
+  m_Name: CollapsedGalleries
+  m_EditorClassIdentifier: EscapeFromDungeon::EscapeFromDungeon.Generation.DepthZone
+  _displayName: Collapsed Galleries
+  _fromFloor: 25
+  _toFloor: 1
+  _config: {fileID: 11400000, guid: 79de1c90b500d9143b97bfa767871242, type: 2}
+  _extraRoomsAtEnd: 6
+  _floorMaterial: {fileID: 0}
+  _wallMaterial: {fileID: 0}
+  _ceilingMaterial: {fileID: 0}
+  _rootMaterial: {fileID: 0}
+  _trunkMaterial: {fileID: 0}
+  _overrideFog: 1
+  _fogColor: {r: 0.04, g: 0.03, b: 0.03, a: 1}
+  _fogDensity: 0.06
+  _overrideAmbient: 1
+  _ambientColor: {r: 0.03, g: 0.03, b: 0.035, a: 1}
+  _heartLightColor: {r: 0.9, g: 0.6, b: 0.4, a: 1}
+  _heartLightIntensity: 2
+  _heartLightRange: 10
+  _rootThickness: 0.5

@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86b8d02dfa2548f4abd25078ca93eac4, type: 3}
+  m_Name: Rootways
+  m_EditorClassIdentifier: EscapeFromDungeon::EscapeFromDungeon.Generation.DepthZone
+  _displayName: Rootways
+  _fromFloor: 75
+  _toFloor: 51
+  _config: {fileID: 11400000, guid: 6aceb3271b009cd4886fbcf32c19d420, type: 2}
+  _extraRoomsAtEnd: 3
+  _floorMaterial: {fileID: 0}
+  _wallMaterial: {fileID: 0}
+  _ceilingMaterial: {fileID: 0}
+  _rootMaterial: {fileID: 0}
+  _trunkMaterial: {fileID: 0}
+  _overrideFog: 1
+  _fogColor: {r: 0.03, g: 0.07, b: 0.06, a: 1}
+  _fogDensity: 0.035
+  _overrideAmbient: 1
+  _ambientColor: {r: 0.05, g: 0.09, b: 0.08, a: 1}
+  _heartLightColor: {r: 0.35, g: 1, b: 0.75, a: 1}
+  _heartLightIntensity: 4.5
+  _heartLightRange: 16
+  _rootThickness: 1

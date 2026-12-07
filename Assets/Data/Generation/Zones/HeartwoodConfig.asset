@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53f86259cfa999944914d2bf195ba965, type: 3}
+  m_Name: HeartwoodConfig
+  m_EditorClassIdentifier: EscapeFromDungeon::EscapeFromDungeon.Generation.LevelGenerationConfig
+  _templates:
+  - {fileID: 11400000, guid: bf2981714a425a14294981d66485acf7, type: 2}
+  - {fileID: 11400000, guid: a7965da40652ddd4393a211d61ad165e, type: 2}
+  - {fileID: 11400000, guid: 7ef1b7d51887d5a4b97dd70d0c37f24a, type: 2}
+  - {fileID: 11400000, guid: b194ad445cf92e24c84efbb68885fd8b, type: 2}
+  - {fileID: 11400000, guid: dd8e20222919ea445bafe732905ed76c, type: 2}
+  - {fileID: 11400000, guid: dae8e58a5c1816d4ca165e407af4db84, type: 2}
+  - {fileID: 11400000, guid: ee32889c8ff02db4f8d2b9308f9cc596, type: 2}
+  - {fileID: 11400000, guid: 1ad67f88a0e8eaf4391864dc7d31e698, type: 2}
+  - {fileID: 11400000, guid: fcba8bc40231e97488e6bc58acad508d, type: 2}
+  - {fileID: 11400000, guid: d13930112d71b484ebe97bbbab7d1ab9, type: 2}
+  - {fileID: 11400000, guid: faf2d04ca431f0242a159b80e1bbb805, type: 2}
+  - {fileID: 11400000, guid: 30a49015fe6f3124c87ae6388114ab9d, type: 2}
+  - {fileID: 11400000, guid: 3d364079f7a5bf94a808104b458fbe5c, type: 2}
+  - {fileID: 11400000, guid: ffec7228871929c40870e0abb7ef8661, type: 2}
+  - {fileID: 11400000, guid: 4c8645e4a48542c4c94bac47e2b1f3c2, type: 2}
+  - {fileID: 11400000, guid: 6c0feb5da13fd2848a03f8f04d1851e1, type: 2}
+  - {fileID: 11400000, guid: b9e2676e121dee540ae6032508994554, type: 2}
+  _minRooms: 12
+  _maxRooms: 18
+  _chestCount: 4
+  _enemyCount: 1
+  _minEnemyDistanceFromStart: 2
+  _loopCount: 4
+  _minLoopDistance: 4
+  _maxLoopCorridorLength: 20
+  _maxCorridorChain: 2
+  _compactness: 2
+  _maxAttempts: 20
+  _gateCount: 4
+  _initiallyClosedShare: 0.5
+  _shiftIntervalMin: 75
+  _shiftIntervalMax: 100
+  _shiftWarningSeconds: 5
