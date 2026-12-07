@@ -4352,6 +4352,17 @@ MonoBehaviour:
   _chestHeight: 0.5
   _chestDistanceFromWall: 0.25
   _decorScaleRange: {x: 0.3, y: 0.6}
+  _rootMaterial: {fileID: 2100000, guid: fb072644e6980a845b6a5ac227177089, type: 2}
+  _trunkMaterial: {fileID: 0}
+  _treePrefab: {fileID: 0}
+  _trunkRadius: 0.7
+  _rootMaxRadius: 0.35
+  _rootMinRadius: 0.04
+  _rootFalloff: 1.5
+  _rootWander: 0.3
+  _heartLightColor: {r: 0.3, g: 0.9, b: 1, a: 1}
+  _heartLightIntensity: 4
+  _heartLightRange: 16
   _mapCamera: {fileID: 435084329}
   _mapMargin: 4
 --- !u!114 &1394618115

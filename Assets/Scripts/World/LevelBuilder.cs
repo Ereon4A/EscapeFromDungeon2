@@ -13,8 +13,8 @@ namespace EscapeFromDungeon.World
 {
     /// <summary>
     /// Builds the current floor in the scene: generates the layout from the floor seed,
-    /// makes floor / wall / ceiling meshes, bakes the NavMesh, then spawns the player,
-    /// exit, chests, decor and enemies, and fits the map camera to the level.
+    /// makes floor / wall / ceiling meshes and the tree, bakes the NavMesh, grows the glowing roots,
+    /// then spawns the player, exit, chests, decor and enemies, and fits the map camera to the level.
     /// All decisions come from the seed, so every machine builds the same floor.
     /// </summary>
     [RequireComponent(typeof(NavMeshSurface))]
@@ -47,6 +47,26 @@ namespace EscapeFromDungeon.World
         [SerializeField, Min(0f)] private float _chestDistanceFromWall = 0.25f;
         [SerializeField] private Vector2 _decorScaleRange = new Vector2(0.3f, 0.6f);
 
+        [Header("Tree and roots")]
+        [Tooltip("Glowing material of the roots, e.g. URP Lit with Emission.")]
+        [SerializeField] private Material _rootMaterial;
+        [Tooltip("Trunk material. Empty = the root material.")]
+        [SerializeField] private Material _trunkMaterial;
+        [Tooltip("Optional tree model. Empty = a generated trunk.")]
+        [SerializeField] private GameObject _treePrefab;
+        [SerializeField, Min(0.1f)] private float _trunkRadius = 0.7f;
+        [SerializeField, Min(0.01f)] private float _rootMaxRadius = 0.35f;
+        [SerializeField, Min(0.005f)] private float _rootMinRadius = 0.04f;
+        [Tooltip("1 = roots thin out evenly; higher = thick only near the heart.")]
+        [SerializeField, Range(0.5f, 4f)] private float _rootFalloff = 1.5f;
+        [Tooltip("How far roots wander inside a cell, as a share of the cell size.")]
+        [SerializeField, Range(0f, 0.45f)] private float _rootWander = 0.3f;
+        [SerializeField] private Color _heartLightColor = new Color(0.3f, 0.9f, 1f);
+        [SerializeField, Min(0f)] private float _heartLightIntensity = 4f;
+        [SerializeField, Min(0f)] private float _heartLightRange = 16f;
+        [Tooltip("A point light with shadows renders 6 shadow maps, which halves the flashlight's shadow quality.")]
+        [SerializeField] private bool _heartLightShadows;
+
         [Header("Map")]
         [SerializeField] private Camera _mapCamera;
         [SerializeField, Min(0f)] private float _mapMargin = 4f;
@@ -76,7 +96,9 @@ namespace EscapeFromDungeon.World
             Layout = new LevelGenerator().Generate(seed, _config.ToSettings());
 
             BuildGeometry(space);
+            BuildTree(space); // before the bake, so enemies walk around the trunk
             BakeNavMesh();
+            BuildRoots(space, seed); // after the bake: roots are only visual and never block anyone
 
             // Separate stream for cosmetic choices, so tweaking decor never changes the layout
             var props = new System.Random(unchecked(seed * 31 + 17));
@@ -109,9 +131,54 @@ namespace EscapeFromDungeon.World
             CreateSurface("Ceiling", meshes.Ceiling, _ceilingMaterial, ShadowCastingMode.TwoSided);
         }
 
-        private void CreateSurface(string surfaceName, MeshData data, Material material, ShadowCastingMode shadows)
+        private void BuildTree(LevelSpace space)
         {
-            if (data.QuadCount == 0) return;
+            if (!Layout.Tree.HasValue) return;
+
+            Vector3 treePosition = ToWorld(space.CellCenter(Layout.Tree.Value));
+
+            if (_treePrefab != null)
+            {
+                Instantiate(_treePrefab, treePosition, transform.rotation, transform);
+            }
+            else
+            {
+                MeshData trunk = RootMeshBuilder.BuildTrunk(space.CellCenter(Layout.Tree.Value), space.WallHeight,
+                    _trunkRadius, _trunkRadius * 0.65f);
+                CreateSurface("Trunk", trunk, _trunkMaterial != null ? _trunkMaterial : _rootMaterial,
+                    ShadowCastingMode.On, withCollider: true);
+            }
+
+            var lightObject = new GameObject("HeartLight");
+            lightObject.transform.SetParent(transform, false);
+            lightObject.transform.position = treePosition + Vector3.up * (space.WallHeight * 0.6f);
+
+            var heartLight = lightObject.AddComponent<Light>();
+            heartLight.type = LightType.Point;
+            heartLight.color = _heartLightColor;
+            heartLight.intensity = _heartLightIntensity;
+            heartLight.range = _heartLightRange;
+            heartLight.shadows = _heartLightShadows ? LightShadows.Soft : LightShadows.None;
+        }
+
+        private void BuildRoots(LevelSpace space, int seed)
+        {
+            var settings = new RootSettings
+            {
+                MaxRadius = _rootMaxRadius,
+                MinRadius = Mathf.Min(_rootMinRadius, _rootMaxRadius),
+                Falloff = _rootFalloff,
+                Wander = _rootWander
+            };
+
+            RootNetwork roots = RootNetwork.Build(Layout, space, seed, settings);
+            CreateSurface("Roots", RootMeshBuilder.BuildRoots(roots), _rootMaterial, ShadowCastingMode.Off, withCollider: false);
+        }
+
+        private void CreateSurface(string surfaceName, MeshData data, Material material, ShadowCastingMode shadows,
+            bool withCollider = true)
+        {
+            if (data.Triangles.Count == 0) return;
 
             var mesh = new Mesh { name = surfaceName };
             if (data.Vertices.Count > ushort.MaxValue) mesh.indexFormat = IndexFormat.UInt32;
@@ -131,7 +198,7 @@ namespace EscapeFromDungeon.World
             var meshRenderer = surface.AddComponent<MeshRenderer>();
             meshRenderer.sharedMaterial = material;
             meshRenderer.shadowCastingMode = shadows;
-            surface.AddComponent<MeshCollider>().sharedMesh = mesh;
+            if (withCollider) surface.AddComponent<MeshCollider>().sharedMesh = mesh;
         }
 
         private void BakeNavMesh()
