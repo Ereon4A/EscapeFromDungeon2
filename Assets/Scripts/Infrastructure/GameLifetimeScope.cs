@@ -28,6 +28,9 @@ namespace EscapeFromDungeon.Infrastructure
             builder.RegisterComponent(_levelBuilder);
             builder.RegisterComponent(_playerController);
             builder.RegisterComponent(_playerInventory);
+
+            // Ticked every frame by VContainer; shifts the maze once the level is built
+            builder.RegisterEntryPoint<MazeShiftDirector>().AsSelf();
         }
     }
 }

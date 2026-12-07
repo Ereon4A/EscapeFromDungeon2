@@ -41,6 +41,30 @@ namespace EscapeFromDungeon.Generation
         [Tooltip("How many layouts to try before giving up.")]
         [SerializeField, Min(1)] private int _maxAttempts = 20;
 
+        [Header("Shifting maze")]
+        [Tooltip("Passages on loops that open and close over time. 0 = the maze never shifts.")]
+        [SerializeField, Min(0)] private int _gateCount = 6;
+
+        [Tooltip("Share of the gates closed at the start (as far as every room stays reachable).")]
+        [SerializeField, Range(0f, 1f)] private float _initiallyClosedShare = 0.5f;
+
+        [Tooltip("Seconds between shifts: a random value between min and max.")]
+        [SerializeField, Min(5f)] private float _shiftIntervalMin = 60f;
+        [SerializeField, Min(5f)] private float _shiftIntervalMax = 90f;
+
+        [Tooltip("Seconds of rumbling before the gates move.")]
+        [SerializeField, Min(0f)] private float _shiftWarningSeconds = 5f;
+
+        public float ShiftIntervalMin => _shiftIntervalMin;
+        public float ShiftIntervalMax => Mathf.Max(_shiftIntervalMin, _shiftIntervalMax);
+        public float ShiftWarningSeconds => _shiftWarningSeconds;
+
+        public GateSettings ToGateSettings() => new GateSettings
+        {
+            GateCount = _gateCount,
+            InitiallyClosedShare = _initiallyClosedShare
+        };
+
         public GenerationSettings ToSettings()
         {
             var templates = new List<RoomTemplate>(_templates.Length);

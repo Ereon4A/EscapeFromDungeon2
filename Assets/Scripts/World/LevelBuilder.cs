@@ -67,6 +67,11 @@ namespace EscapeFromDungeon.World
         [Tooltip("A point light with shadows renders 6 shadow maps, which halves the flashlight's shadow quality.")]
         [SerializeField] private bool _heartLightShadows;
 
+        [Header("Gates")]
+        [Tooltip("Gate slab material. Empty = the wall material.")]
+        [SerializeField] private Material _gateMaterial;
+        [SerializeField, Min(0.05f)] private float _gateThickness = 0.4f;
+
         [Header("Map")]
         [SerializeField] private Camera _mapCamera;
         [SerializeField, Min(0f)] private float _mapMargin = 4f;
@@ -76,8 +81,21 @@ namespace EscapeFromDungeon.World
         private PlayerController _player;
         private NavMeshSurface _navMeshSurface;
         private readonly List<Mesh> _meshes = new List<Mesh>();
+        private readonly List<MazeGateView> _gateViews = new List<MazeGateView>();
+        private Material _gateMaterialInstance;
 
         public LevelLayout Layout { get; private set; }
+
+        /// <summary>The floor seed everything on this floor was built from.</summary>
+        public int Seed { get; private set; }
+
+        /// <summary>Open/closed state of the shifting passages; null until the level is built.</summary>
+        public MazeGates Gates { get; private set; }
+
+        public ShiftTiming ShiftTiming =>
+            new ShiftTiming(_config.ShiftIntervalMin, _config.ShiftIntervalMax, _config.ShiftWarningSeconds);
+
+        public MazeGateView GateView(int gate) => _gateViews[gate];
 
         [Inject]
         public void Construct(RunState runState, IObjectResolver resolver, PlayerController player)
@@ -92,6 +110,7 @@ namespace EscapeFromDungeon.World
             Debug.Log($"Welcome to floor {_runState.CurrentFloor}!");
 
             int seed = _runState.FloorSeed;
+            Seed = seed;
             var space = new LevelSpace(_cellSize, _wallHeight);
             Layout = new LevelGenerator().Generate(seed, _config.ToSettings());
 
@@ -99,6 +118,7 @@ namespace EscapeFromDungeon.World
             BuildTree(space); // before the bake, so enemies walk around the trunk
             BakeNavMesh();
             BuildRoots(space, seed); // after the bake: roots are only visual and never block anyone
+            BuildGates(space, seed); // after the bake: closed gates cut the NavMesh with obstacles instead
 
             // Separate stream for cosmetic choices, so tweaking decor never changes the layout
             var props = new System.Random(unchecked(seed * 31 + 17));
@@ -119,6 +139,44 @@ namespace EscapeFromDungeon.World
             }
 
             _meshes.Clear();
+            if (_gateMaterialInstance != null) Destroy(_gateMaterialInstance);
+        }
+
+        private void BuildGates(LevelSpace space, int seed)
+        {
+            Gates = new MazeGates(Layout, seed, _config.ToGateSettings());
+            if (Gates.Gates.Count == 0) return;
+
+            // One copy of the material, tiled so the stone is not stretched over the slab
+            Material source = _gateMaterial != null ? _gateMaterial : _wallMaterial;
+            _gateMaterialInstance = new Material(source)
+            {
+                mainTextureScale = new Vector2(space.CellSize / _textureSize, space.WallHeight / _textureSize)
+            };
+
+            var size = new Vector3(space.CellSize, space.WallHeight, _gateThickness);
+
+            foreach (Gate gate in Gates.Gates)
+            {
+                System.Numerics.Vector3 a = space.CellCenter(gate.DoorA);
+                System.Numerics.Vector3 b = space.CellCenter(gate.DoorB);
+                Vector3 middle = ToWorld((a + b) / 2f);
+                Vector3 along = new Vector3(b.X - a.X, 0f, b.Z - a.Z).normalized;
+
+                var gateObject = new GameObject($"Gate {gate.Index}");
+                gateObject.transform.SetParent(transform, false);
+                gateObject.transform.SetPositionAndRotation(middle, transform.rotation * Quaternion.LookRotation(along));
+
+                GameObject slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                slab.name = "Slab";
+                slab.transform.SetParent(gateObject.transform, false);
+                slab.transform.localScale = size;
+                slab.GetComponent<MeshRenderer>().sharedMaterial = _gateMaterialInstance;
+
+                var view = gateObject.AddComponent<MazeGateView>();
+                view.Initialize(gate.Index, slab.transform, size, Gates.IsOpen(gate.Index));
+                _gateViews.Add(view);
+            }
         }
 
         private void BuildGeometry(LevelSpace space)

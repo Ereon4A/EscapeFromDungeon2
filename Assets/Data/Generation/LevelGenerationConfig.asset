@@ -41,3 +41,8 @@ MonoBehaviour:
   _maxCorridorChain: 2
   _compactness: 2
   _maxAttempts: 20
+  _gateCount: 6
+  _initiallyClosedShare: 0.5
+  _shiftIntervalMin: 60
+  _shiftIntervalMax: 90
+  _shiftWarningSeconds: 5
