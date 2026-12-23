@@ -16,6 +16,7 @@ namespace EscapeFromDungeon.World
     /// makes floor / wall / ceiling meshes and the tree, bakes the NavMesh, grows the glowing roots,
     /// then spawns the player, exit, chests, decor and enemies, and fits the map camera to the level.
     /// All decisions come from the seed, so every machine builds the same floor.
+    /// FloorSync says when to build, because a client has to hear the seed from the host first.
     /// </summary>
     [RequireComponent(typeof(NavMeshSurface))]
     public class LevelBuilder : MonoBehaviour
@@ -121,7 +122,11 @@ namespace EscapeFromDungeon.World
             _inventory = inventory;
         }
 
-        private void Start()
+        /// <summary>
+        /// Builds the floor the run is on. <paramref name="openGates"/> is the host's current gate state;
+        /// null = the state the floor starts with.
+        /// </summary>
+        public void Build(bool[] openGates = null)
         {
             ApplyDebugStartFloor();
             int floor = _runState.CurrentFloor;
@@ -140,7 +145,7 @@ namespace EscapeFromDungeon.World
             BuildTree(space); // before the bake, so enemies walk around the trunk
             BakeNavMesh();
             BuildRoots(space, seed); // after the bake: roots are only visual and never block anyone
-            BuildGates(space, seed); // after the bake: closed gates cut the NavMesh with obstacles instead
+            BuildGates(space, seed, openGates); // after the bake: closed gates cut the NavMesh with obstacles instead
 
             // Separate stream for cosmetic choices, so tweaking decor never changes the layout
             var props = new System.Random(unchecked(seed * 31 + 17));
@@ -151,6 +156,13 @@ namespace EscapeFromDungeon.World
             PlaceDecor(space, props);
             SpawnEnemies(space); // after the bake, so the NavMeshAgent lands on a NavMesh
             FitMapCamera(space);
+        }
+
+        /// <summary>Opens and closes gates, both in the maze state and in the scene.</summary>
+        public void ShiftGates(IReadOnlyList<GateChange> changes)
+        {
+            Gates.Apply(changes);
+            foreach (GateChange change in changes) GateView(change.Gate).SetOpen(change.Open);
         }
 
         private void OnDestroy()
@@ -226,9 +238,10 @@ namespace EscapeFromDungeon.World
             }
         }
 
-        private void BuildGates(LevelSpace space, int seed)
+        private void BuildGates(LevelSpace space, int seed, bool[] openGates)
         {
             Gates = new MazeGates(Layout, seed, _activeConfig.ToGateSettings());
+            if (openGates != null) Gates.Restore(openGates);
             if (Gates.Gates.Count == 0) return;
 
             // One copy of the material, tiled so the stone is not stretched over the slab

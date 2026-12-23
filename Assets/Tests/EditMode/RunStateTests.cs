@@ -118,5 +118,46 @@ namespace EscapeFromDungeon.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => state.Restore(0, 10, -1, 0, false));
             Assert.Throws<ArgumentOutOfRangeException>(() => state.Restore(0, 10, 0, -1, false));
         }
+
+        [Test]
+        public void FollowHost_NextFloorOfSameRun_KeepsItemsButLosesMap()
+        {
+            var state = new RunState();
+            state.Restore(5, 80, 2, 1, true);
+
+            state.FollowHost(5, 79);
+
+            Assert.That(state.CurrentFloor, Is.EqualTo(79));
+            Assert.That(state.Batteries, Is.EqualTo(2));
+            Assert.That(state.Adrenaline, Is.EqualTo(1));
+            Assert.That(state.HasMap, Is.False);
+        }
+
+        [Test]
+        public void FollowHost_DifferentRun_StartsWithoutItems()
+        {
+            var state = new RunState();
+            state.Restore(5, 80, 2, 1, true);
+
+            state.FollowHost(6, 80);
+
+            Assert.That(state.RunSeed, Is.EqualTo(6));
+            Assert.That(state.CurrentFloor, Is.EqualTo(80));
+            Assert.That(state.Batteries, Is.Zero);
+            Assert.That(state.Adrenaline, Is.Zero);
+            Assert.That(state.HasMap, Is.False);
+        }
+
+        [Test]
+        public void FollowHost_GivesTheSameFloorSeedAsTheHost()
+        {
+            var host = new RunState();
+            host.Restore(-1234, 42, 0, 0, false);
+            var client = new RunState();
+
+            client.FollowHost(host.RunSeed, host.CurrentFloor);
+
+            Assert.That(client.FloorSeed, Is.EqualTo(host.FloorSeed));
+        }
     }
 }

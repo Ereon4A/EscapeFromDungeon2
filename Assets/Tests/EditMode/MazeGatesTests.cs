@@ -149,6 +149,46 @@ namespace EscapeFromDungeon.Tests
             return text.ToString();
         }
 
+        [Test]
+        public void Restore_JoiningMidFloor_MatchesTheHostAndStaysInStep()
+        {
+            for (int seed = 0; seed < SeedsToCheck; seed++)
+            {
+                MazeGates host = Gates(Generate(seed), seed);
+                for (int shift = 0; shift < 5; shift++) host.Apply(host.PlanShift(shift));
+
+                MazeGates client = Gates(Generate(seed), seed);
+                client.Restore(host.Snapshot());
+                Assert.That(client.Snapshot(), Is.EqualTo(host.Snapshot()), $"seed {seed}: right after joining");
+
+                IReadOnlyList<GateChange> changes = host.PlanShift(5);
+                host.Apply(changes);
+                client.Apply(changes);
+                Assert.That(client.Snapshot(), Is.EqualTo(host.Snapshot()), $"seed {seed}: after the next shift");
+            }
+        }
+
+        [Test]
+        public void Snapshot_IsACopy()
+        {
+            MazeGates gates = Gates(Generate(1), 1);
+            bool[] before = gates.Snapshot();
+            Assume.That(before, Is.Not.Empty);
+
+            bool[] changed = gates.Snapshot();
+            changed[0] = !changed[0];
+
+            Assert.That(gates.Snapshot(), Is.EqualTo(before));
+        }
+
+        [Test]
+        public void Restore_WrongGateCount_Throws()
+        {
+            MazeGates gates = Gates(Generate(1), 1);
+
+            Assert.Throws<System.ArgumentException>(() => gates.Restore(new bool[gates.Gates.Count + 1]));
+        }
+
         /// <summary>Independent check: are all rooms reachable when these connections are shut?</summary>
         private static bool ConnectedWithout(LevelLayout layout, HashSet<int> shut)
         {

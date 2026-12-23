@@ -45,6 +45,19 @@ namespace EscapeFromDungeon.Run
             HasMap = hasMap;
         }
 
+        /// <summary>
+        /// Moves a client to the floor the host is on. Items are kept while it is the same run;
+        /// as in <see cref="DescendFloor"/>, the map is lost with the floor.
+        /// </summary>
+        public void FollowHost(int runSeed, int floor)
+        {
+            if (runSeed != RunSeed) StartNewRun(runSeed);
+            if (floor == CurrentFloor) return;
+
+            CurrentFloor = floor;
+            HasMap = false;
+        }
+
         /// <summary>Moves to the next floor. The map only covers the floor it was found on.</summary>
         public void DescendFloor()
         {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using EscapeFromDungeon.Generation;
+using EscapeFromDungeon.Networking;
 using UnityEngine;
 using VContainer.Unity;
 
@@ -9,11 +10,12 @@ namespace EscapeFromDungeon.World
     /// <summary>
     /// Decides when the maze shifts. Every so often it warns, waits a few seconds, then opens one
     /// gate and closes another, skipping gates someone is standing in.
-    /// Plain C# ticked by VContainer. In multiplayer only the server runs it and sends the changes.
+    /// Plain C# ticked by VContainer. Runs only on the host; FloorSync sends the changes to the clients.
     /// </summary>
     public sealed class MazeShiftDirector : ITickable
     {
         private readonly LevelBuilder _level;
+        private readonly NetworkSession _session;
 
         private System.Random _timing;
         private float _untilShift = -1f;
@@ -26,13 +28,16 @@ namespace EscapeFromDungeon.World
         /// <summary>Raised when gates start moving, with what changed.</summary>
         public event Action<IReadOnlyList<GateChange>> Shifted;
 
-        public MazeShiftDirector(LevelBuilder level)
+        public MazeShiftDirector(LevelBuilder level, NetworkSession session)
         {
             _level = level;
+            _session = session;
         }
 
         public void Tick()
         {
+            if (_session.IsRemoteClient) return;
+
             MazeGates gates = _level.Gates;
             if (gates == null || gates.Gates.Count == 0) return;
 
@@ -54,8 +59,7 @@ namespace EscapeFromDungeon.World
             if (_untilShift > 0f) return;
 
             IReadOnlyList<GateChange> changes = gates.PlanShift(_shiftIndex, gate => !_level.GateView(gate).IsOccupied());
-            gates.Apply(changes);
-            foreach (GateChange change in changes) _level.GateView(change.Gate).SetOpen(change.Open);
+            _level.ShiftGates(changes);
 
             _shiftIndex++;
             _warned = false;

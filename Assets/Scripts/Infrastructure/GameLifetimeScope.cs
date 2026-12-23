@@ -30,7 +30,9 @@ namespace EscapeFromDungeon.Infrastructure
             builder.RegisterComponent(_playerController);
             builder.RegisterComponent(_playerInventory);
 
+            // Start in this order: a session first, then the floor
             builder.RegisterEntryPoint<SoloHostStarter>();
+            builder.RegisterEntryPoint<FloorSync>();
 
             // Ticked every frame by VContainer; shifts the maze once the level is built
             builder.RegisterEntryPoint<MazeShiftDirector>().AsSelf();

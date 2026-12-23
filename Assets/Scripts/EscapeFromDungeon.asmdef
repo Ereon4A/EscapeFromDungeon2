@@ -6,6 +6,7 @@
         "Unity.InputSystem",
         "Unity.AI.Navigation",
         "Unity.TextMeshPro",
+        "Unity.Collections",
         "Unity.Netcode.Runtime",
         "Unity.Networking.Transport",
         "UnityEngine.UI"

@@ -144,6 +144,22 @@ namespace EscapeFromDungeon.Generation
             foreach (GateChange change in changes) _open[change.Gate] = change.Open;
         }
 
+        /// <summary>Which gates are open right now, by gate index. Sent to players who join mid-floor.</summary>
+        public bool[] Snapshot() => (bool[])_open.Clone();
+
+        /// <summary>Takes over a <see cref="Snapshot"/> of the same floor made on another machine.</summary>
+        public void Restore(bool[] open)
+        {
+            if (open == null) throw new ArgumentNullException(nameof(open));
+            if (open.Length != _open.Length)
+            {
+                throw new ArgumentException($"Expected {_open.Length} gates but got {open.Length}: " +
+                                            "the floors are not the same.", nameof(open));
+            }
+
+            Array.Copy(open, _open, _open.Length);
+        }
+
         private int ShiftSeed(int shiftIndex)
         {
             unchecked
