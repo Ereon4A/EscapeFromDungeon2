@@ -4333,7 +4333,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: EscapeFromDungeon::EscapeFromDungeon.World.LevelBuilder
   _config: {fileID: 11400000, guid: c0c10ba12e07b9049958792bb29b926b, type: 2}
   _zones: {fileID: 11400000, guid: eb9aab768bd20364aa180771d84bc1e8, type: 2}
-  _debugStartFloor: 1
+  _debugStartFloor: 100
   _cellSize: 2
   _wallHeight: 4
   _textureSize: 2
