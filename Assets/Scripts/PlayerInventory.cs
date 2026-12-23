@@ -1,8 +1,7 @@
 using EscapeFromDungeon.Controls;
 using EscapeFromDungeon.Run;
+using EscapeFromDungeon.Players;
 using UnityEngine;
-using TMPro;
-using UnityEngine.UI;
 using VContainer;
 
 public class PlayerInventory : MonoBehaviour
@@ -10,30 +9,25 @@ public class PlayerInventory : MonoBehaviour
     // Item counts live in RunState so they survive floor changes
     private RunState _runState;
     private PlayerInputReader _input;
+    private PlayerHud _hud;
 
     public bool HasMap => _runState.HasMap;
 
     [Inject]
-    public void Construct(RunState runState, PlayerInputReader input)
+    public void Construct(RunState runState, PlayerInputReader input, PlayerHud hud)
     {
         _runState = runState;
         _input = input;
+        _hud = hud;
     }
-
-    [Header("UI Elements")]
-    public TextMeshProUGUI messageText;
-    public TextMeshProUGUI inventoryText;
-    public GameObject mapPanel;
 
     [Header("Flashlight")]
     public Light flashlight; // Flashlight light source
-    public Slider batterySlider; // HUD battery slider
     public float maxBattery = 100f; // Maximum charge
     public float currentBattery; // Current charge
     public float drainRate = 2f; // Drain rate (units per second)
     private float maxIntensity; // Initial flashlight intensity
 
-    private float messageTimer = 0f;
     private PlayerController playerController;
 
     void Start()
@@ -43,35 +37,19 @@ public class PlayerInventory : MonoBehaviour
         // Flashlight and slider setup
         currentBattery = maxBattery;
         if (flashlight != null) maxIntensity = flashlight.intensity;
-        if (batterySlider != null)
-        {
-            batterySlider.maxValue = maxBattery;
-            batterySlider.value = currentBattery;
-        }
-
+        _hud.ShowBattery(currentBattery, maxBattery);
         UpdateInventoryUI();
-        // Another Start may already have shown a message (e.g. the floor name), so keep it
-        if (messageText != null && messageTimer <= 0f) messageText.text = "";
-        if (mapPanel != null) mapPanel.SetActive(false);
     }
 
     void Update()
     {
-        // 1. Message timer
-        if (messageTimer > 0)
-        {
-            messageTimer -= Time.deltaTime;
-            if (messageTimer <= 0 && messageText != null) messageText.text = "";
-        }
-
-        // 2. Map (M)
+        // 1. Map (M)
         if (_runState.HasMap && _input.MapPressed)
         {
-            bool isMapActive = mapPanel.activeSelf;
-            mapPanel.SetActive(!isMapActive);
+            _hud.ToggleMap();
         }
 
-        // 3. Adrenaline (Q)
+        // 2. Adrenaline (Q)
         if (_input.AdrenalinePressed && _runState.TryUseAdrenaline())
         {
             UseAdrenaline();
@@ -96,7 +74,7 @@ public class PlayerInventory : MonoBehaviour
         {
             currentBattery = maxBattery;
             flashlight.enabled = true; // Turn on after replacing the battery
-            ShowMessage("Flashlight charged!");
+            _hud.ShowMessage("Flashlight charged!");
             UpdateInventoryUI();
         }
 
@@ -112,7 +90,7 @@ public class PlayerInventory : MonoBehaviour
             }
 
             // Update the slider
-            if (batterySlider != null) batterySlider.value = currentBattery;
+            _hud.ShowBattery(currentBattery, maxBattery);
 
             // Below 30% charge the flashlight starts to dim
             if (currentBattery < (maxBattery * 0.3f))
@@ -131,29 +109,25 @@ public class PlayerInventory : MonoBehaviour
     private void UseAdrenaline()
     {
         UpdateInventoryUI();
-        ShowMessage("ADRENALINE! Speed increased!");
+        _hud.ShowMessage("ADRENALINE! Speed increased!");
         if (playerController != null) playerController.ActivateAdrenaline(2f, 5f);
     }
 
     public void AddItem(string itemType)
     {
-        if (itemType == "Map") { _runState.GiveMap(); ShowMessage("You found the dungeon map! ('M' to open)"); }
-        else if (itemType == "Battery") { _runState.AddBattery(); ShowMessage("You found a Battery! ('R' to charge the flashlight)"); }
-        else if (itemType == "Adrenaline") { _runState.AddAdrenaline(); ShowMessage("You found Adrenaline! ('Q' to use)"); }
+        if (itemType == "Map") { _runState.GiveMap(); _hud.ShowMessage("You found the dungeon map! ('M' to open)"); }
+        else if (itemType == "Battery") { _runState.AddBattery(); _hud.ShowMessage("You found a Battery! ('R' to charge the flashlight)"); }
+        else if (itemType == "Adrenaline") { _runState.AddAdrenaline(); _hud.ShowMessage("You found Adrenaline! ('Q' to use)"); }
         UpdateInventoryUI();
     }
 
-    public void ShowMessage(string msg, float seconds = 3f)
+    public bool IsFlashlightOn => flashlight != null && flashlight.enabled;
+
+    /// <summary>Shows another player's flashlight; their own machine handles its battery.</summary>
+    public void ShowFlashlight(bool on)
     {
-        if (messageText != null) { messageText.text = msg; messageTimer = seconds; }
+        if (flashlight != null) flashlight.enabled = on;
     }
 
-    private void UpdateInventoryUI()
-    {
-        if (inventoryText != null)
-        {
-            string mapStatus = _runState.HasMap ? "Yes" : "No";
-            inventoryText.text = $"Batteries: {_runState.Batteries} \nAdrenaline: {_runState.Adrenaline} \nMap: {mapStatus}";
-        }
-    }
+    private void UpdateInventoryUI() => _hud.ShowItems(_runState.Batteries, _runState.Adrenaline, _runState.HasMap);
 }

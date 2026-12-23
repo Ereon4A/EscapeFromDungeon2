@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.AI;
+using EscapeFromDungeon.Players;
 using EscapeFromDungeon.Run;
 using VContainer;
 
@@ -7,16 +8,18 @@ using VContainer;
 public class EnemyAgent : MonoBehaviour
 {
     private IGameFlow _gameFlow;
+    private PlayerRegistry _players;
 
     [Inject]
-    public void Construct(IGameFlow gameFlow)
+    public void Construct(IGameFlow gameFlow, PlayerRegistry players)
     {
         _gameFlow = gameFlow;
+        _players = players;
     }
 
     private NavMeshAgent agent;
     private Animator animator;
-    public Transform player;
+    private Transform player; // For now each machine runs its own enemies, which only hunt its own player
 
     [Header("Patrol Settings")]
     public float wanderRadius = 15f;
@@ -46,12 +49,6 @@ public class EnemyAgent : MonoBehaviour
         agent = GetComponent<NavMeshAgent>();
         timer = wanderTimer;
 
-        if (player == null)
-        {
-            GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
-            if (playerObj != null) player = playerObj.transform;
-        }
-
         GoToRandomPoint();
         animator = GetComponentInChildren<Animator>();
 
@@ -63,6 +60,9 @@ public class EnemyAgent : MonoBehaviour
     {
         // Update keeps running at timeScale 0, so stop here once the player is caught
         if (hasCaughtPlayer) return;
+
+        // Players spawn after the level, so there may be none yet
+        if (player == null && _players.Local != null) player = _players.Local.transform;
 
         if (player != null)
         {

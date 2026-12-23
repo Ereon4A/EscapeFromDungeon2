@@ -13,7 +13,7 @@ namespace EscapeFromDungeon.Networking
         // The default of 60 attempts (one per second) is too long to stare at "Connecting..."
         private const int MaxConnectAttempts = 10;
 
-        public static NetworkManager Create()
+        public static NetworkManager Create(NetworkPrefabsList prefabs)
         {
             var gameObject = new GameObject("NetworkManager");
 
@@ -26,6 +26,8 @@ namespace EscapeFromDungeon.Networking
                 NetworkTransport = transport,
                 EnableSceneManagement = true
             };
+
+            networkManager.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(prefabs);
 
             return networkManager;
         }

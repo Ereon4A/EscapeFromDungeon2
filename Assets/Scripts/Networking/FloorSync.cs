@@ -18,6 +18,7 @@ namespace EscapeFromDungeon.Networking
     public sealed class FloorSync : IStartable, ITickable, IDisposable
     {
         private const string RequestMessage = "EFD.FloorRequest"; // client -> host
+        private const string ReadyMessage = "EFD.FloorReady"; // client -> host
         private const string StateMessage = "EFD.FloorState"; // host -> one client
         private const string ShiftMessage = "EFD.GateShift"; // host -> all clients
 
@@ -42,6 +43,9 @@ namespace EscapeFromDungeon.Networking
         private bool _waitingForHost;
         private float _nextRequestTime;
 
+        /// <summary>Raised on the host when a player, the host included, has built the current floor.</summary>
+        public event Action<ulong> PlayerReady;
+
         public FloorSync(NetworkManager networkManager, NetworkSession session, RunState runState, LevelBuilder level,
             MazeShiftDirector shifts)
         {
@@ -54,8 +58,9 @@ namespace EscapeFromDungeon.Networking
 
         public void Start()
         {
-            _messages = _networkManager.CustomMessagingManager; // null when hosting failed and we play without a session
+            if (!_session.IsActive) return; // hosting failed; the session goes back to the menu
 
+            _messages = _networkManager.CustomMessagingManager;
             if (_session.IsRemoteClient)
             {
                 _messages.RegisterNamedMessageHandler(StateMessage, OnFloorState);
@@ -65,11 +70,12 @@ namespace EscapeFromDungeon.Networking
             }
 
             Build(null);
-            if (_messages == null) return;
 
             // Registered after the build, so a request is never answered with a half-built floor
             _messages.RegisterNamedMessageHandler(RequestMessage, OnFloorRequest);
+            _messages.RegisterNamedMessageHandler(ReadyMessage, OnFloorReady);
             _shifts.Shifted += SendGateShift;
+            PlayerReady?.Invoke(NetworkManager.ServerClientId);
         }
 
         public void Tick()
@@ -77,9 +83,7 @@ namespace EscapeFromDungeon.Networking
             if (!_waitingForHost || !_session.IsActive || Time.unscaledTime < _nextRequestTime) return;
 
             _nextRequestTime = Time.unscaledTime + RequestInterval;
-            using var writer = new FastBufferWriter(sizeof(byte), Allocator.Temp);
-            writer.WriteValueSafe((byte)0); // no content, but never send an empty message
-            _messages.SendNamedMessage(RequestMessage, NetworkManager.ServerClientId, writer);
+            SendToHost(RequestMessage);
         }
 
         public void Dispose()
@@ -88,6 +92,7 @@ namespace EscapeFromDungeon.Networking
             if (_messages == null) return;
 
             _messages.UnregisterNamedMessageHandler(RequestMessage);
+            _messages.UnregisterNamedMessageHandler(ReadyMessage);
             _messages.UnregisterNamedMessageHandler(StateMessage);
             _messages.UnregisterNamedMessageHandler(ShiftMessage);
         }
@@ -107,6 +112,14 @@ namespace EscapeFromDungeon.Networking
             WriteFloorId(writer);
             writer.WriteValueSafe(_level.Gates.Snapshot());
             _messages.SendNamedMessage(StateMessage, clientId, writer);
+        }
+
+        private void OnFloorReady(ulong clientId, FastBufferReader reader)
+        {
+            // A client that has just been left behind by the next floor will report again from there
+            reader.ReadValueSafe(out int runSeed);
+            reader.ReadValueSafe(out int floor);
+            if (runSeed == _builtRunSeed && floor == _builtFloor) PlayerReady?.Invoke(clientId);
         }
 
         private void SendGateShift(IReadOnlyList<GateChange> changes)
@@ -148,6 +161,14 @@ namespace EscapeFromDungeon.Networking
             // Built right here, not on the next tick: a shift sent just after this message must find the gates in place
             _runState.FollowHost(runSeed, floor);
             Build(openGates);
+            SendToHost(ReadyMessage);
+        }
+
+        private void SendToHost(string message)
+        {
+            using var writer = new FastBufferWriter(2 * sizeof(int), Allocator.Temp);
+            WriteFloorId(writer); // means nothing in a request, but the host needs it to check a "ready"
+            _messages.SendNamedMessage(message, NetworkManager.ServerClientId, writer);
         }
 
         private void OnGateShift(ulong senderId, FastBufferReader reader)

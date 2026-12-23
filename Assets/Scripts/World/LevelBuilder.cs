@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using EscapeFromDungeon.Generation;
+using EscapeFromDungeon.Players;
 using EscapeFromDungeon.Run;
 using Unity.AI.Navigation;
 using UnityEngine;
@@ -14,7 +15,7 @@ namespace EscapeFromDungeon.World
     /// <summary>
     /// Builds the current floor in the scene: generates the layout from the floor seed,
     /// makes floor / wall / ceiling meshes and the tree, bakes the NavMesh, grows the glowing roots,
-    /// then spawns the player, exit, chests, decor and enemies, and fits the map camera to the level.
+    /// then spawns the exit, chests, decor and enemies, and fits the map camera to the level.
     /// All decisions come from the seed, so every machine builds the same floor.
     /// FloorSync says when to build, because a client has to hear the seed from the host first.
     /// </summary>
@@ -86,15 +87,18 @@ namespace EscapeFromDungeon.World
         [SerializeField] private Camera _mapCamera;
         [SerializeField, Min(0f)] private float _mapMargin = 4f;
 
+        private const int MaxPlayers = 4;
+
         private RunState _runState;
         private IObjectResolver _resolver;
-        private PlayerController _player;
+        private PlayerHud _hud;
+        private LevelSpace _space;
+        private IReadOnlyList<Cell> _playerSpawnCells;
         private NavMeshSurface _navMeshSurface;
         private readonly List<Mesh> _meshes = new List<Mesh>();
         private readonly List<MazeGateView> _gateViews = new List<MazeGateView>();
         private Material _gateMaterialInstance;
         private LevelGenerationConfig _activeConfig;
-        private PlayerInventory _inventory;
 
         public LevelLayout Layout { get; private set; }
 
@@ -113,13 +117,11 @@ namespace EscapeFromDungeon.World
         public MazeGateView GateView(int gate) => _gateViews[gate];
 
         [Inject]
-        public void Construct(RunState runState, IObjectResolver resolver, PlayerController player,
-            PlayerInventory inventory)
+        public void Construct(RunState runState, IObjectResolver resolver, PlayerHud hud)
         {
             _runState = runState;
             _resolver = resolver;
-            _player = player;
-            _inventory = inventory;
+            _hud = hud;
         }
 
         /// <summary>
@@ -134,11 +136,12 @@ namespace EscapeFromDungeon.World
 
             string zoneName = Zone != null ? $" - {Zone.DisplayName}" : "";
             Debug.Log($"Welcome to floor {floor}{zoneName}!");
-            _inventory.ShowMessage($"Floor {floor}{zoneName}", 4f);
+            _hud.ShowMessage($"Floor {floor}{zoneName}", 4f);
 
             int seed = _runState.FloorSeed;
             Seed = seed;
             var space = new LevelSpace(_cellSize, _wallHeight);
+            _space = space;
             Layout = new LevelGenerator().Generate(seed, settings);
 
             BuildGeometry(space);
@@ -150,7 +153,7 @@ namespace EscapeFromDungeon.World
             // Separate stream for cosmetic choices, so tweaking decor never changes the layout
             var props = new System.Random(unchecked(seed * 31 + 17));
 
-            PlacePlayer(space);
+            _playerSpawnCells = PlayerSpawnCells.Pick(Layout, MaxPlayers);
             Spawn(_exitPrefab, space.CellCenter(Layout.Exit), Quaternion.identity);
             PlaceChests(space);
             PlaceDecor(space, props);
@@ -363,15 +366,9 @@ namespace EscapeFromDungeon.World
             _navMeshSurface.BuildNavMesh();
         }
 
-        private void PlacePlayer(LevelSpace space)
-        {
-            var controller = _player.GetComponent<CharacterController>();
-            if (controller != null) controller.enabled = false;
-
-            _player.transform.position = ToWorld(space.CellCenter(Layout.PlayerStart, _playerSpawnHeight));
-
-            if (controller != null) controller.enabled = true;
-        }
+        /// <summary>Where player number <paramref name="index"/> starts: side by side in the start room.</summary>
+        public Vector3 PlayerSpawnPoint(int index) =>
+            ToWorld(_space.CellCenter(_playerSpawnCells[index % _playerSpawnCells.Count], _playerSpawnHeight));
 
         private void PlaceChests(LevelSpace space)
         {

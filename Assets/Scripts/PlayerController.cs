@@ -1,17 +1,19 @@
 using EscapeFromDungeon.Controls;
+using EscapeFromDungeon.Players;
 using UnityEngine;
-using UnityEngine.UI;
 using VContainer;
 
 [RequireComponent(typeof(CharacterController))]
 public class PlayerController : MonoBehaviour
 {
     private PlayerInputReader _input;
+    private PlayerHud _hud;
 
     [Inject]
-    public void Construct(PlayerInputReader input)
+    public void Construct(PlayerInputReader input, PlayerHud hud)
     {
         _input = input;
+        _hud = hud;
     }
 
     [Header("Movement Settings")]
@@ -21,7 +23,6 @@ public class PlayerController : MonoBehaviour
     private float currentSpeed;
 
     [Header("Stamina")]
-    public Slider staminaSlider; // HUD slider
     public float maxStamina = 100f;
     public float staminaDrainRate = 20f; // Drain per second (enough for 5 s of running)
     public float staminaRegenRate = 15f; // Regeneration per second
@@ -39,6 +40,9 @@ public class PlayerController : MonoBehaviour
     private CharacterController controller;
     private Camera playerCamera;
     private float xRotation = 0f;
+
+    /// <summary>How far the player looks up or down, in degrees.</summary>
+    public float Pitch => xRotation;
     private Animator animator;
 
     private bool isAdrenalineActive = false;
@@ -49,11 +53,7 @@ public class PlayerController : MonoBehaviour
         currentStepDelay = walkStepDelay;
         currentStamina = maxStamina;
 
-        if (staminaSlider != null)
-        {
-            staminaSlider.maxValue = maxStamina;
-            staminaSlider.value = currentStamina;
-        }
+        _hud.ShowStamina(currentStamina, maxStamina);
 
         controller = GetComponent<CharacterController>();
         playerCamera = GetComponentInChildren<Camera>();
@@ -119,7 +119,7 @@ public class PlayerController : MonoBehaviour
         }
 
         // Update the slider
-        if (staminaSlider != null) staminaSlider.value = currentStamina;
+        _hud.ShowStamina(currentStamina, maxStamina);
 
         // Set speed and footstep delay
         if (!isAdrenalineActive)

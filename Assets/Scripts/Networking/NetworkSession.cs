@@ -47,6 +47,7 @@ namespace EscapeFromDungeon.Networking
             if (_networkManager.StartHost()) return true;
 
             LastError = $"Could not host: port {Port} may be used by another copy of the game.";
+            _connectionLost = true; // there is no playing without a session: go back to the menu
             Debug.LogError(LastError);
             return false;
         }
@@ -78,13 +79,7 @@ namespace EscapeFromDungeon.Networking
         /// </summary>
         public bool LoadScene(string sceneName)
         {
-            if (!IsActive)
-            {
-                SceneManager.LoadScene(sceneName); // hosting failed: still playable alone
-                return true;
-            }
-
-            if (IsRemoteClient) return false;
+            if (!IsActive || IsRemoteClient) return false;
 
             SceneEventProgressStatus status = _networkManager.SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
             if (status == SceneEventProgressStatus.Started) return true;
@@ -94,7 +89,7 @@ namespace EscapeFromDungeon.Networking
         }
 
         /// <summary>
-        /// Returns to the menu after losing the host. Done here rather than in the callback, because Netcode
+        /// Returns to the menu when the session is gone. Done here rather than in the callback, because Netcode
         /// also raises it while the application quits, when no scene should be loaded any more.
         /// </summary>
         public void Tick()
@@ -116,10 +111,10 @@ namespace EscapeFromDungeon.Networking
         {
             bool expected = _isLeaving;
             _isLeaving = false;
-            if (wasHost || expected) return;
+            if (expected) return;
 
             string reason = _networkManager.DisconnectReason;
-            LastError = string.IsNullOrEmpty(reason) ? "Connection to the host was lost." : reason;
+            LastError = string.IsNullOrEmpty(reason) ? wasHost ? "The network connection failed." : "Connection to the host was lost." : reason;
             _connectionLost = true;
         }
     }
