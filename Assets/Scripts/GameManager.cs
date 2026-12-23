@@ -1,4 +1,5 @@
 using EscapeFromDungeon.Controls;
+using EscapeFromDungeon.Networking;
 using EscapeFromDungeon.Run;
 using EscapeFromDungeon.Saving;
 using UnityEngine;
@@ -13,21 +14,23 @@ public class GameManager : MonoBehaviour, IGameFlow
     public GameObject victoryPanel; // Victory panel
 
     private bool isPaused = false;
-    private bool isRunOver = false; // Set on game over or victory; ignores repeated calls
+    private bool isRunOver = false; // Set once the floor or the run has ended; ignores repeated calls
 
     private RunState _runState;
     private ISaveService _saveService;
     private PlayerInputReader _input;
     private IRunSeedProvider _seedProvider;
+    private NetworkSession _session;
 
     [Inject]
     public void Construct(RunState runState, ISaveService saveService, PlayerInputReader input,
-        IRunSeedProvider seedProvider)
+        IRunSeedProvider seedProvider, NetworkSession session)
     {
         _runState = runState;
         _saveService = saveService;
         _input = input;
         _seedProvider = seedProvider;
+        _session = session;
     }
 
     private void Start()
@@ -56,25 +59,22 @@ public class GameManager : MonoBehaviour, IGameFlow
 
     public void ReachExit()
     {
-        if (isRunOver) return;
+        if (isRunOver || _session.IsRemoteClient) return; // only the host moves the team on
 
+        // The load can be refused while someone is still loading in; then nothing changes and the exit can be used again
+        bool isLastFloor = _runState.CurrentFloor <= 1;
+        if (!isLastFloor && !_session.LoadScene(SceneManager.GetActiveScene().name)) return;
+
+        isRunOver = true; // loading takes a few frames, and the exit may be touched again meanwhile
         _runState.DescendFloor();
 
-        if (_runState.HasEscaped)
-        {
-            Victory();
-            return;
-        }
-
-        // Save progress and load the next floor
-        _saveService.Save(_runState);
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        if (isLastFloor) Victory();
+        else _saveService.Save(_runState);
     }
 
     // Called when floor 0 is reached
     private void Victory()
     {
-        isRunOver = true;
         Time.timeScale = 0f; // Freeze the game (enemies stop)
         if (victoryPanel != null) victoryPanel.SetActive(true); // Show the victory screen
 
@@ -115,18 +115,21 @@ public class GameManager : MonoBehaviour, IGameFlow
         if (gameOverPanel != null) gameOverPanel.SetActive(true);
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+
+        if (_session.IsRemoteClient) return; // the run and its save belong to the host
         _runState.StartNewRun(_seedProvider.NextRunSeed());
         _saveService.Clear();
     }
 
     public void RestartGame()
     {
+        if (!_session.LoadScene(SceneManager.GetActiveScene().name)) return; // only the host can restart
+
         _runState.StartNewRun(_seedProvider.NextRunSeed());
         _saveService.Clear();
         Time.timeScale = 1f;
         if (UnityEngine.EventSystems.EventSystem.current != null)
             UnityEngine.EventSystems.EventSystem.current.enabled = false;
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
     public void LoadMainMenu()
@@ -134,6 +137,7 @@ public class GameManager : MonoBehaviour, IGameFlow
         Time.timeScale = 1f;
         if (UnityEngine.EventSystems.EventSystem.current != null)
             UnityEngine.EventSystems.EventSystem.current.enabled = false;
-        SceneManager.LoadScene("MainMenu");
+        _session.Leave();
+        SceneManager.LoadScene(NetworkSession.MenuScene);
     }
 }

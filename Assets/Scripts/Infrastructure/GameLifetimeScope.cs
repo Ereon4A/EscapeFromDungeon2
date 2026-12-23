@@ -1,4 +1,5 @@
 using EscapeFromDungeon.Controls;
+using EscapeFromDungeon.Networking;
 using EscapeFromDungeon.Run;
 using EscapeFromDungeon.World;
 using UnityEngine;
@@ -28,6 +29,8 @@ namespace EscapeFromDungeon.Infrastructure
             builder.RegisterComponent(_levelBuilder);
             builder.RegisterComponent(_playerController);
             builder.RegisterComponent(_playerInventory);
+
+            builder.RegisterEntryPoint<SoloHostStarter>();
 
             // Ticked every frame by VContainer; shifts the maze once the level is built
             builder.RegisterEntryPoint<MazeShiftDirector>().AsSelf();

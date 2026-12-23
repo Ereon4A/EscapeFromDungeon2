@@ -1,3 +1,4 @@
+using EscapeFromDungeon.Networking;
 using EscapeFromDungeon.Run;
 using EscapeFromDungeon.Saving;
 using VContainer;
@@ -17,6 +18,9 @@ namespace EscapeFromDungeon.Infrastructure
             builder.Register<RunState>(Lifetime.Singleton);
             builder.Register<IRunSeedProvider, RandomRunSeedProvider>(Lifetime.Singleton);
             builder.Register<ISaveService, PlayerPrefsSaveService>(Lifetime.Singleton);
+
+            builder.Register(_ => NetworkManagerFactory.Create(), Lifetime.Singleton);
+            builder.RegisterEntryPoint<NetworkSession>().AsSelf();
         }
     }
 }
