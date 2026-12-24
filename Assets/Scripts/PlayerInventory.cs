@@ -1,22 +1,32 @@
 using EscapeFromDungeon.Controls;
-using EscapeFromDungeon.Run;
 using EscapeFromDungeon.Players;
+using EscapeFromDungeon.Run;
+using EscapeFromDungeon.World;
+using Unity.Netcode;
 using UnityEngine;
 using VContainer;
 
-public class PlayerInventory : MonoBehaviour
+/// <summary>
+/// Items and flashlight of one player. The host owns the items: this player asks to open a chest or use
+/// an item, the host decides and answers. The flashlight and its charge belong to the player's own machine.
+/// </summary>
+public class PlayerInventory : NetworkBehaviour
 {
-    // Item counts live in RunState so they survive floor changes
-    private RunState _runState;
+    // Written by the host, visible only to the player who carries the items
+    private readonly NetworkVariable<ItemsSnapshot> _items =
+        new NetworkVariable<ItemsSnapshot>(readPerm: NetworkVariableReadPermission.Owner);
+
+    private RunState _runState; // used only on the host
+    private ChestDirector _chests; // used only on the host
     private PlayerInputReader _input;
     private PlayerHud _hud;
-
-    public bool HasMap => _runState.HasMap;
+    private bool _isUsingItem; // asked the host to use an item and waiting for the answer
 
     [Inject]
-    public void Construct(RunState runState, PlayerInputReader input, PlayerHud hud)
+    public void Construct(RunState runState, ChestDirector chests, PlayerInputReader input, PlayerHud hud)
     {
         _runState = runState;
+        _chests = chests;
         _input = input;
         _hud = hud;
     }
@@ -29,6 +39,20 @@ public class PlayerInventory : MonoBehaviour
     private float maxIntensity; // Initial flashlight intensity
 
     private PlayerController playerController;
+
+    // The host's copy survives floor changes, unlike this object
+    private PlayerItems HostSideItems => _runState.ItemsOf(OwnerClientId);
+
+    public override void OnNetworkSpawn()
+    {
+        _items.OnValueChanged += OnItemsChanged;
+        if (IsServer) PublishItems();
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        _items.OnValueChanged -= OnItemsChanged;
+    }
 
     void Start()
     {
@@ -44,15 +68,15 @@ public class PlayerInventory : MonoBehaviour
     void Update()
     {
         // 1. Map (M)
-        if (_runState.HasMap && _input.MapPressed)
+        if (_items.Value.HasMap && _input.MapPressed)
         {
             _hud.ToggleMap();
         }
 
         // 2. Adrenaline (Q)
-        if (_input.AdrenalinePressed && _runState.TryUseAdrenaline())
+        if (_input.AdrenalinePressed && _items.Value.Adrenaline > 0)
         {
-            UseAdrenaline();
+            AskToUse(ItemKind.Adrenaline);
         }
 
         // --- Flashlight ---
@@ -70,12 +94,9 @@ public class PlayerInventory : MonoBehaviour
         }
 
         // Recharge (R)
-        if (_input.ReloadPressed && currentBattery < maxBattery && _runState.TryUseBattery())
+        if (_input.ReloadPressed && currentBattery < maxBattery && _items.Value.Batteries > 0)
         {
-            currentBattery = maxBattery;
-            flashlight.enabled = true; // Turn on after replacing the battery
-            _hud.ShowMessage("Flashlight charged!");
-            UpdateInventoryUI();
+            AskToUse(ItemKind.Battery);
         }
 
         // Gradual drain
@@ -105,20 +126,76 @@ public class PlayerInventory : MonoBehaviour
         }
     }
 
-    // Called after an adrenaline shot was taken from RunState
-    private void UseAdrenaline()
+    // ---- Asking the host ----
+
+    public void AskToOpenChest(int chest) => OpenChestRpc(chest);
+
+    private void AskToUse(ItemKind item)
     {
-        UpdateInventoryUI();
-        _hud.ShowMessage("ADRENALINE! Speed increased!");
-        if (playerController != null) playerController.ActivateAdrenaline(2f, 5f);
+        if (_isUsingItem) return; // a second press must not use up a second item
+
+        _isUsingItem = true;
+        UseItemRpc(item);
     }
 
-    public void AddItem(string itemType)
+    // ---- On the host ----
+
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+    private void OpenChestRpc(int chest)
     {
-        if (itemType == "Map") { _runState.GiveMap(); _hud.ShowMessage("You found the dungeon map! ('M' to open)"); }
-        else if (itemType == "Battery") { _runState.AddBattery(); _hud.ShowMessage("You found a Battery! ('R' to charge the flashlight)"); }
-        else if (itemType == "Adrenaline") { _runState.AddAdrenaline(); _hud.ShowMessage("You found Adrenaline! ('Q' to use)"); }
-        UpdateInventoryUI();
+        if (!_chests.TryOpen(chest, transform.position, HostSideItems.HasMap, out ItemKind loot)) return;
+
+        HostSideItems.Add(loot);
+        PublishItems();
+        ItemFoundRpc(loot);
+    }
+
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+    private void UseItemRpc(ItemKind item)
+    {
+        bool used = HostSideItems.TryUse(item);
+        PublishItems();
+        ItemUsedRpc(item, used);
+    }
+
+    private void PublishItems() => _items.Value = new ItemsSnapshot(HostSideItems);
+
+    // ---- Answers, on the machine of the player who asked ----
+
+    [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
+    private void ItemFoundRpc(ItemKind item)
+    {
+        switch (item)
+        {
+            case ItemKind.Map: _hud.ShowMessage("You found the dungeon map! ('M' to open)"); break;
+            case ItemKind.Battery: _hud.ShowMessage("You found a Battery! ('R' to charge the flashlight)"); break;
+            case ItemKind.Adrenaline: _hud.ShowMessage("You found Adrenaline! ('Q' to use)"); break;
+        }
+    }
+
+    [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
+    private void ItemUsedRpc(ItemKind item, bool used)
+    {
+        _isUsingItem = false;
+        if (!used) return;
+
+        if (item == ItemKind.Battery)
+        {
+            currentBattery = maxBattery;
+            flashlight.enabled = true; // Turn on after replacing the battery
+            _hud.ShowBattery(currentBattery, maxBattery);
+            _hud.ShowMessage("Flashlight charged!");
+        }
+        else if (item == ItemKind.Adrenaline)
+        {
+            _hud.ShowMessage("ADRENALINE! Speed increased!");
+            playerController.ActivateAdrenaline(2f, 5f);
+        }
+    }
+
+    private void OnItemsChanged(ItemsSnapshot before, ItemsSnapshot now)
+    {
+        if (IsOwner) UpdateInventoryUI();
     }
 
     public bool IsFlashlightOn => flashlight != null && flashlight.enabled;
@@ -129,5 +206,6 @@ public class PlayerInventory : MonoBehaviour
         if (flashlight != null) flashlight.enabled = on;
     }
 
-    private void UpdateInventoryUI() => _hud.ShowItems(_runState.Batteries, _runState.Adrenaline, _runState.HasMap);
+    private void UpdateInventoryUI() =>
+        _hud.ShowItems(_items.Value.Batteries, _items.Value.Adrenaline, _items.Value.HasMap);
 }

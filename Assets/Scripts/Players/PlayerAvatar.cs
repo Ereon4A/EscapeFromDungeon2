@@ -110,7 +110,7 @@ namespace EscapeFromDungeon.Players
             _controller.enabled = controlled;
             _inventory.enabled = controlled;
 
-            // Chests, the exit and enemies look for this tag; for now they only deal with the player at this computer
+            // Chests and enemies look for this tag; they only deal with the player at this computer
             gameObject.tag = controlled ? LocalPlayerTag : OtherPlayerTag;
         }
 

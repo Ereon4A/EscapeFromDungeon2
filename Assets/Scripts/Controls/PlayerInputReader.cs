@@ -44,23 +44,31 @@ namespace EscapeFromDungeon.Controls
             _map.Enable();
         }
 
+        /// <summary>
+        /// While true everything except Pause reads as not pressed. For the pause menu in co-op,
+        /// where the game goes on behind it.
+        /// </summary>
+        public bool IsBlocked { get; set; }
+
         /// <summary>Movement direction, x = strafe, y = forward. Length is at most 1.</summary>
-        public Vector2 Move => Vector2.ClampMagnitude(_move.ReadValue<Vector2>(), 1f);
+        public Vector2 Move => IsBlocked ? Vector2.zero : Vector2.ClampMagnitude(_move.ReadValue<Vector2>(), 1f);
 
         /// <summary>Camera rotation for this frame in degrees (x = yaw, y = pitch).</summary>
         public Vector2 ReadLookDegrees(float sensitivity, float deltaTime)
         {
+            if (IsBlocked) return Vector2.zero;
+
             bool isPointer = _look.activeControl?.device is Pointer;
             return LookScaling.ToDegrees(_look.ReadValue<Vector2>(), isPointer, sensitivity, deltaTime);
         }
 
-        public bool IsSprintHeld => _sprint.IsPressed();
+        public bool IsSprintHeld => !IsBlocked && _sprint.IsPressed();
 
-        public bool InteractPressed => _interact.WasPressedThisFrame();
-        public bool FlashlightPressed => _flashlight.WasPressedThisFrame();
-        public bool ReloadPressed => _reload.WasPressedThisFrame();
-        public bool MapPressed => _openMap.WasPressedThisFrame();
-        public bool AdrenalinePressed => _adrenaline.WasPressedThisFrame();
+        public bool InteractPressed => !IsBlocked && _interact.WasPressedThisFrame();
+        public bool FlashlightPressed => !IsBlocked && _flashlight.WasPressedThisFrame();
+        public bool ReloadPressed => !IsBlocked && _reload.WasPressedThisFrame();
+        public bool MapPressed => !IsBlocked && _openMap.WasPressedThisFrame();
+        public bool AdrenalinePressed => !IsBlocked && _adrenaline.WasPressedThisFrame();
         public bool PausePressed => _pause.WasPressedThisFrame();
     }
 }

@@ -30,6 +30,8 @@ namespace EscapeFromDungeon.Infrastructure
             builder.RegisterComponent(_levelBuilder);
             builder.RegisterComponent(_playerHud);
             builder.Register<PlayerRegistry>(Lifetime.Singleton);
+            builder.Register<ChestDirector>(Lifetime.Singleton);
+            builder.RegisterEntryPoint<RunEndSync>().AsSelf();
 
             // Start in this order: a session first, then whoever waits for the floor, then the floor
             builder.RegisterEntryPoint<SoloHostStarter>();

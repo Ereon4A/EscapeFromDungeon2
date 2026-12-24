@@ -97,6 +97,7 @@ namespace EscapeFromDungeon.World
         private NavMeshSurface _navMeshSurface;
         private readonly List<Mesh> _meshes = new List<Mesh>();
         private readonly List<MazeGateView> _gateViews = new List<MazeGateView>();
+        private readonly List<ChestInteract> _chests = new List<ChestInteract>();
         private Material _gateMaterialInstance;
         private LevelGenerationConfig _activeConfig;
 
@@ -114,6 +115,9 @@ namespace EscapeFromDungeon.World
         public ShiftTiming ShiftTiming => new ShiftTiming(_activeConfig.ShiftIntervalMin,
             _activeConfig.ShiftIntervalMax, _activeConfig.ShiftWarningSeconds);
 
+        /// <summary>Chests of this floor, in the same order on every machine.</summary>
+        public IReadOnlyList<ChestInteract> Chests => _chests;
+
         public MazeGateView GateView(int gate) => _gateViews[gate];
 
         [Inject]
@@ -126,9 +130,9 @@ namespace EscapeFromDungeon.World
 
         /// <summary>
         /// Builds the floor the run is on. <paramref name="openGates"/> is the host's current gate state;
-        /// null = the state the floor starts with.
+        /// null = the state the floor starts with. <paramref name="openChests"/> = chests that are already open.
         /// </summary>
-        public void Build(bool[] openGates = null)
+        public void Build(bool[] openGates = null, bool[] openChests = null)
         {
             ApplyDebugStartFloor();
             int floor = _runState.CurrentFloor;
@@ -155,7 +159,7 @@ namespace EscapeFromDungeon.World
 
             _playerSpawnCells = PlayerSpawnCells.Pick(Layout, MaxPlayers);
             Spawn(_exitPrefab, space.CellCenter(Layout.Exit), Quaternion.identity);
-            PlaceChests(space);
+            PlaceChests(space, openChests);
             PlaceDecor(space, props);
             SpawnEnemies(space); // after the bake, so the NavMeshAgent lands on a NavMesh
             FitMapCamera(space);
@@ -189,8 +193,7 @@ namespace EscapeFromDungeon.World
             bool untouchedRun = _runState.RunSeed == 0 && _runState.CurrentFloor == RunState.StartingFloor;
             if (_debugStartFloor <= 0 || !untouchedRun) return;
 
-            _runState.Restore(_runState.RunSeed, _debugStartFloor, _runState.Batteries, _runState.Adrenaline,
-                _runState.HasMap);
+            _runState.Restore(_runState.RunSeed, _debugStartFloor, new PlayerItems());
             Debug.Log($"Debug start floor: {_debugStartFloor}.", this);
 #endif
         }
@@ -370,7 +373,7 @@ namespace EscapeFromDungeon.World
         public Vector3 PlayerSpawnPoint(int index) =>
             ToWorld(_space.CellCenter(_playerSpawnCells[index % _playerSpawnCells.Count], _playerSpawnHeight));
 
-        private void PlaceChests(LevelSpace space)
+        private void PlaceChests(LevelSpace space, bool[] openChests)
         {
             if (_chestPrefab == null) return;
 
@@ -389,7 +392,10 @@ namespace EscapeFromDungeon.World
                     position += new NVector3(pull.X * push, 0f, pull.Y * push); // each component is -1, 0 or 1
                 }
 
-                Spawn(_chestPrefab, position, rotation);
+                var chest = Spawn(_chestPrefab, position, rotation).GetComponent<ChestInteract>();
+                chest.Index = _chests.Count;
+                if (openChests != null && openChests[chest.Index]) chest.Open(silent: true);
+                _chests.Add(chest);
             }
         }
 
@@ -431,10 +437,10 @@ namespace EscapeFromDungeon.World
         }
 
         /// <summary>Spawns a prefab that needs injection (exit, chests, enemies).</summary>
-        private void Spawn(GameObject prefab, NVector3 levelPosition, Quaternion rotation)
+        private GameObject Spawn(GameObject prefab, NVector3 levelPosition, Quaternion rotation)
         {
-            if (prefab == null) return;
-            _resolver.Instantiate(prefab, ToWorld(levelPosition), transform.rotation * rotation);
+            if (prefab == null) return null;
+            return _resolver.Instantiate(prefab, ToWorld(levelPosition), transform.rotation * rotation);
         }
 
         private Vector3 ToWorld(NVector3 levelPosition) =>

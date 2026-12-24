@@ -36,9 +36,9 @@ namespace EscapeFromDungeon.Saving
         {
             PlayerPrefs.SetInt(_runSeedKey, runState.RunSeed);
             PlayerPrefs.SetInt(_floorKey, runState.CurrentFloor);
-            PlayerPrefs.SetInt(_batteriesKey, runState.Batteries);
-            PlayerPrefs.SetInt(_adrenalineKey, runState.Adrenaline);
-            PlayerPrefs.SetInt(_hasMapKey, runState.HasMap ? 1 : 0);
+            PlayerPrefs.SetInt(_batteriesKey, runState.HostItems.Batteries);
+            PlayerPrefs.SetInt(_adrenalineKey, runState.HostItems.Adrenaline);
+            PlayerPrefs.SetInt(_hasMapKey, runState.HostItems.HasMap ? 1 : 0);
             PlayerPrefs.Save();
         }
 
@@ -50,9 +50,10 @@ namespace EscapeFromDungeon.Saving
             runState.Restore(
                 PlayerPrefs.GetInt(_runSeedKey, 0),
                 PlayerPrefs.GetInt(_floorKey, RunState.StartingFloor),
-                Mathf.Max(0, PlayerPrefs.GetInt(_batteriesKey, 0)),
-                Mathf.Max(0, PlayerPrefs.GetInt(_adrenalineKey, 0)),
-                PlayerPrefs.GetInt(_hasMapKey, 0) == 1);
+                new PlayerItems(
+                    Mathf.Max(0, PlayerPrefs.GetInt(_batteriesKey, 0)),
+                    Mathf.Max(0, PlayerPrefs.GetInt(_adrenalineKey, 0)),
+                    PlayerPrefs.GetInt(_hasMapKey, 0) == 1));
             return true;
         }
 

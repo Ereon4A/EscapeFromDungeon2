@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using EscapeFromDungeon.Networking;
+using EscapeFromDungeon.Run;
 using EscapeFromDungeon.World;
 using Unity.Netcode;
 using UnityEngine;
@@ -21,18 +22,20 @@ namespace EscapeFromDungeon.Players
         private readonly NetworkManager _networkManager;
         private readonly FloorSync _floor;
         private readonly LevelBuilder _level;
+        private readonly RunState _runState;
         private readonly IObjectResolver _resolver;
         private readonly PlayerAvatar _prefab;
 
         private readonly HashSet<ulong> _ready = new HashSet<ulong>();
         private readonly List<NetworkObject> _spawned = new List<NetworkObject>();
 
-        public PlayerSpawner(NetworkManager networkManager, FloorSync floor, LevelBuilder level,
+        public PlayerSpawner(NetworkManager networkManager, FloorSync floor, LevelBuilder level, RunState runState,
             IObjectResolver resolver, PlayerAvatar prefab)
         {
             _networkManager = networkManager;
             _floor = floor;
             _level = level;
+            _runState = runState;
             _resolver = resolver;
             _prefab = prefab;
         }
@@ -80,7 +83,11 @@ namespace EscapeFromDungeon.Players
         }
 
         // Netcode removes the body of a player who left
-        private void OnClientDisconnected(ulong clientId) => _ready.Remove(clientId);
+        private void OnClientDisconnected(ulong clientId)
+        {
+            _ready.Remove(clientId);
+            _runState.RemovePlayer(clientId);
+        }
 
         // The explicit null parent matters: without it VContainer reparents the object, which Netcode forbids before spawning
         private NetworkObject Create(Vector3 position, Quaternion rotation) =>

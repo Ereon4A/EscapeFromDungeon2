@@ -17,6 +17,7 @@ namespace EscapeFromDungeon.Players
         [SerializeField] private Slider _staminaSlider;
 
         private float _messageTimeLeft;
+        private string _status = "";
 
         private void Awake()
         {
@@ -29,7 +30,16 @@ namespace EscapeFromDungeon.Players
             if (_messageTimeLeft <= 0f) return;
 
             _messageTimeLeft -= Time.deltaTime;
-            if (_messageTimeLeft <= 0f) _messageText.text = "";
+            if (_messageTimeLeft <= 0f) _messageText.text = _status;
+        }
+
+        /// <summary>A line that stays until it is changed. Messages cover it while they last.</summary>
+        public void ShowStatus(string status)
+        {
+            if (status == _status) return;
+
+            _status = status;
+            if (_messageTimeLeft <= 0f) _messageText.text = status;
         }
 
         public void ShowMessage(string message, float seconds = 3f)

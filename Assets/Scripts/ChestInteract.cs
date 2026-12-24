@@ -2,14 +2,23 @@ using EscapeFromDungeon.Controls;
 using UnityEngine;
 using VContainer;
 
+/// <summary>
+/// A chest on this machine: asks to be opened when the local player presses Interact next to it,
+/// and shows itself open once the host has agreed.
+/// </summary>
 public class ChestInteract : MonoBehaviour
 {
     [Header("Chest Visuals")]
     public GameObject closedModel;
     public GameObject openModel;
 
-    private bool isOpened = false;
     private PlayerInputReader _input;
+    private PlayerInventory nearbyInventory; // Set while the local player is inside the chest trigger
+
+    /// <summary>Number of the chest on this floor; the same on every machine.</summary>
+    public int Index { get; set; }
+
+    public bool IsOpen { get; private set; }
 
     [Inject]
     public void Construct(PlayerInputReader input)
@@ -17,28 +26,23 @@ public class ChestInteract : MonoBehaviour
         _input = input;
     }
 
-    private PlayerInventory nearbyInventory; // Inventory of the player inside the chest trigger
-
     void Update()
     {
-        // Player is near, chest is still closed and Interact (E) was pressed
-        if (nearbyInventory != null && !isOpened && _input.InteractPressed)
+        if (nearbyInventory != null && !IsOpen && _input.InteractPressed)
         {
-            OpenChest();
+            nearbyInventory.AskToOpenChest(Index);
         }
     }
 
-    // Player enters the chest trigger
+    // Only the player at this computer has the "Player" tag
     void OnTriggerEnter(Collider other)
     {
-        // The player object must have the "Player" tag
         if (other.CompareTag("Player"))
         {
             nearbyInventory = other.GetComponentInParent<PlayerInventory>();
         }
     }
 
-    // Player leaves the chest trigger
     void OnTriggerExit(Collider other)
     {
         if (other.CompareTag("Player") && other.GetComponentInParent<PlayerInventory>() == nearbyInventory)
@@ -47,40 +51,17 @@ public class ChestInteract : MonoBehaviour
         }
     }
 
-    // Opens the chest and gives loot
-    void OpenChest()
+    /// <summary>Shows the chest open. Silent for chests that were opened before this player joined.</summary>
+    public void Open(bool silent = false)
     {
-        isOpened = true;
+        if (IsOpen) return;
+        IsOpen = true;
 
         if (closedModel != null) closedModel.SetActive(false);
         if (openModel != null) openModel.SetActive(true);
 
         AudioSource chestAudio = GetComponent<AudioSource>();
-        if (chestAudio != null) chestAudio.Play();
-
-        // --- Loot ---
-        // Loot goes to the player who opened the chest
-        PlayerInventory inventory = nearbyInventory;
-        if (inventory != null)
-        {
-            // Loot roll:
-            // 30% chance of the map if the player does not have it yet,
-            // 40% battery, otherwise adrenaline.
-            int rand = Random.Range(0, 100);
-
-            if (!inventory.HasMap && rand < 30)
-            {
-                inventory.AddItem("Map");
-            }
-            else if (rand >= 30 && rand < 70)
-            {
-                inventory.AddItem("Battery");
-            }
-            else
-            {
-                inventory.AddItem("Adrenaline");
-            }
-        }
+        if (chestAudio != null && !silent) chestAudio.Play();
 
         nearbyInventory = null;
         GetComponent<Collider>().enabled = false;

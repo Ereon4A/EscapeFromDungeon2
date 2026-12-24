@@ -37,6 +37,9 @@ namespace EscapeFromDungeon.Networking
         /// <summary>True when another machine runs the game, so this one must not decide anything about the run.</summary>
         public bool IsRemoteClient => _networkManager.IsClient && !_networkManager.IsServer;
 
+        /// <summary>True when nobody else is in the game.</summary>
+        public bool IsAlone => _networkManager.ConnectedClientsIds.Count <= 1;
+
         /// <summary>Why the last session failed or ended; empty if nothing went wrong.</summary>
         public string LastError { get; private set; } = "";
 

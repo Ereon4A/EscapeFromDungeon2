@@ -42,7 +42,7 @@ namespace EscapeFromDungeon.Tests
         public void SaveThenTryLoad_RestoresSameState()
         {
             var saved = new RunState();
-            saved.Restore(-987654, 42, 3, 2, true);
+            saved.Restore(-987654, 42, new PlayerItems(3, 2, true));
             _service.Save(saved);
 
             var loaded = new RunState();
@@ -52,22 +52,22 @@ namespace EscapeFromDungeon.Tests
             Assert.That(_service.HasSave, Is.True);
             Assert.That(loaded.RunSeed, Is.EqualTo(-987654));
             Assert.That(loaded.CurrentFloor, Is.EqualTo(42));
-            Assert.That(loaded.Batteries, Is.EqualTo(3));
-            Assert.That(loaded.Adrenaline, Is.EqualTo(2));
-            Assert.That(loaded.HasMap, Is.True);
+            Assert.That(loaded.HostItems.Batteries, Is.EqualTo(3));
+            Assert.That(loaded.HostItems.Adrenaline, Is.EqualTo(2));
+            Assert.That(loaded.HostItems.HasMap, Is.True);
         }
 
         [Test]
         public void TryLoad_WithoutSave_ReturnsFalseAndKeepsState()
         {
             var state = new RunState();
-            state.Restore(5, 7, 1, 1, false);
+            state.Restore(5, 7, new PlayerItems(1, 1, false));
 
             bool result = _service.TryLoad(state);
 
             Assert.That(result, Is.False);
             Assert.That(state.CurrentFloor, Is.EqualTo(7));
-            Assert.That(state.Batteries, Is.EqualTo(1));
+            Assert.That(state.HostItems.Batteries, Is.EqualTo(1));
         }
 
         [Test]

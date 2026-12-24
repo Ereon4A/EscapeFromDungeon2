@@ -1,4 +1,3 @@
-using System;
 using EscapeFromDungeon.Run;
 using NUnit.Framework;
 
@@ -6,52 +5,80 @@ namespace EscapeFromDungeon.Tests
 {
     public class RunStateTests
     {
+        private const ulong Client = 3;
+
         [Test]
-        public void NewInstance_StartsAtStartingFloorWithEmptyInventory()
+        public void NewInstance_StartsAtStartingFloorWithoutItems()
         {
             var state = new RunState();
 
             Assert.That(state.CurrentFloor, Is.EqualTo(RunState.StartingFloor));
-            Assert.That(state.Batteries, Is.Zero);
-            Assert.That(state.Adrenaline, Is.Zero);
-            Assert.That(state.HasMap, Is.False);
             Assert.That(state.HasEscaped, Is.False);
+            AssertEmpty(state.HostItems);
         }
 
         [Test]
-        public void StartNewRun_ResetsEverything()
+        public void StartNewRun_ResetsFloorAndEveryonesItems()
         {
             var state = new RunState();
-            state.Restore(11, 5, 3, 2, true);
+            state.Restore(11, 5, new PlayerItems(3, 2, true));
+            state.ItemsOf(Client).Add(ItemKind.Battery);
 
             state.StartNewRun(77);
 
             Assert.That(state.RunSeed, Is.EqualTo(77));
             Assert.That(state.CurrentFloor, Is.EqualTo(RunState.StartingFloor));
-            Assert.That(state.Batteries, Is.Zero);
-            Assert.That(state.Adrenaline, Is.Zero);
-            Assert.That(state.HasMap, Is.False);
+            AssertEmpty(state.HostItems);
+            AssertEmpty(state.ItemsOf(Client));
         }
 
         [Test]
-        public void DescendFloor_DecrementsFloorAndDropsMap()
+        public void ItemsOf_KeepsPlayersApart()
         {
             var state = new RunState();
-            state.GiveMap();
-            state.AddBattery();
+
+            state.ItemsOf(Client).Add(ItemKind.Battery);
+
+            Assert.That(state.ItemsOf(Client).Batteries, Is.EqualTo(1));
+            AssertEmpty(state.HostItems);
+        }
+
+        [Test]
+        public void Restore_GivesTheSavedItemsToTheHostOnly()
+        {
+            var state = new RunState();
+
+            state.Restore(5, 80, new PlayerItems(2, 1, false));
+
+            Assert.That(state.HostItems.Batteries, Is.EqualTo(2));
+            AssertEmpty(state.ItemsOf(Client));
+        }
+
+        [Test]
+        public void DescendFloor_EveryoneLosesTheMapButKeepsOtherItems()
+        {
+            var state = new RunState();
+            foreach (ulong player in new[] { RunState.HostId, Client })
+            {
+                state.ItemsOf(player).Add(ItemKind.Map);
+                state.ItemsOf(player).Add(ItemKind.Battery);
+            }
 
             state.DescendFloor();
 
             Assert.That(state.CurrentFloor, Is.EqualTo(RunState.StartingFloor - 1));
-            Assert.That(state.HasMap, Is.False);
-            Assert.That(state.Batteries, Is.EqualTo(1), "Items other than the map are kept");
+            foreach (ulong player in new[] { RunState.HostId, Client })
+            {
+                Assert.That(state.ItemsOf(player).HasMap, Is.False, $"player {player}");
+                Assert.That(state.ItemsOf(player).Batteries, Is.EqualTo(1), $"player {player}");
+            }
         }
 
         [Test]
         public void DescendFloor_FromLastFloor_Escapes()
         {
             var state = new RunState();
-            state.Restore(0, 1, 0, 0, false);
+            state.Restore(0, 1, new PlayerItems());
 
             state.DescendFloor();
 
@@ -73,91 +100,37 @@ namespace EscapeFromDungeon.Tests
         }
 
         [Test]
-        public void TryUseBattery_WithoutBatteries_ReturnsFalse()
+        public void RemovePlayer_ForgetsItemsOfAClientButNotOfTheHost()
         {
             var state = new RunState();
+            state.ItemsOf(Client).Add(ItemKind.Battery);
+            state.HostItems.Add(ItemKind.Battery);
 
-            Assert.That(state.TryUseBattery(), Is.False);
-            Assert.That(state.Batteries, Is.Zero);
-        }
+            state.RemovePlayer(Client);
+            state.RemovePlayer(RunState.HostId);
 
-        [Test]
-        public void TryUseBattery_WithBattery_ConsumesOne()
-        {
-            var state = new RunState();
-            state.AddBattery();
-            state.AddBattery();
-
-            Assert.That(state.TryUseBattery(), Is.True);
-            Assert.That(state.Batteries, Is.EqualTo(1));
-        }
-
-        [Test]
-        public void TryUseAdrenaline_WithoutAdrenaline_ReturnsFalse()
-        {
-            var state = new RunState();
-
-            Assert.That(state.TryUseAdrenaline(), Is.False);
-        }
-
-        [Test]
-        public void TryUseAdrenaline_WithAdrenaline_ConsumesOne()
-        {
-            var state = new RunState();
-            state.AddAdrenaline();
-
-            Assert.That(state.TryUseAdrenaline(), Is.True);
-            Assert.That(state.Adrenaline, Is.Zero);
-        }
-
-        [Test]
-        public void Restore_NegativeCounts_Throws()
-        {
-            var state = new RunState();
-
-            Assert.Throws<ArgumentOutOfRangeException>(() => state.Restore(0, 10, -1, 0, false));
-            Assert.Throws<ArgumentOutOfRangeException>(() => state.Restore(0, 10, 0, -1, false));
-        }
-
-        [Test]
-        public void FollowHost_NextFloorOfSameRun_KeepsItemsButLosesMap()
-        {
-            var state = new RunState();
-            state.Restore(5, 80, 2, 1, true);
-
-            state.FollowHost(5, 79);
-
-            Assert.That(state.CurrentFloor, Is.EqualTo(79));
-            Assert.That(state.Batteries, Is.EqualTo(2));
-            Assert.That(state.Adrenaline, Is.EqualTo(1));
-            Assert.That(state.HasMap, Is.False);
-        }
-
-        [Test]
-        public void FollowHost_DifferentRun_StartsWithoutItems()
-        {
-            var state = new RunState();
-            state.Restore(5, 80, 2, 1, true);
-
-            state.FollowHost(6, 80);
-
-            Assert.That(state.RunSeed, Is.EqualTo(6));
-            Assert.That(state.CurrentFloor, Is.EqualTo(80));
-            Assert.That(state.Batteries, Is.Zero);
-            Assert.That(state.Adrenaline, Is.Zero);
-            Assert.That(state.HasMap, Is.False);
+            AssertEmpty(state.ItemsOf(Client));
+            Assert.That(state.HostItems.Batteries, Is.EqualTo(1));
         }
 
         [Test]
         public void FollowHost_GivesTheSameFloorSeedAsTheHost()
         {
             var host = new RunState();
-            host.Restore(-1234, 42, 0, 0, false);
+            host.Restore(-1234, 42, new PlayerItems());
             var client = new RunState();
 
             client.FollowHost(host.RunSeed, host.CurrentFloor);
 
+            Assert.That(client.CurrentFloor, Is.EqualTo(42));
             Assert.That(client.FloorSeed, Is.EqualTo(host.FloorSeed));
+        }
+
+        private static void AssertEmpty(PlayerItems items)
+        {
+            Assert.That(items.Batteries, Is.Zero);
+            Assert.That(items.Adrenaline, Is.Zero);
+            Assert.That(items.HasMap, Is.False);
         }
     }
 }

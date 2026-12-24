@@ -5,7 +5,7 @@ namespace EscapeFromDungeon.Run
     /// </summary>
     public interface IGameFlow
     {
-        /// <summary>A player reached the exit of the current floor.</summary>
+        /// <summary>The whole team is at the exit of the current floor.</summary>
         void ReachExit();
 
         /// <summary>A player was caught; the run is lost.</summary>

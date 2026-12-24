@@ -21,16 +21,18 @@ public class GameManager : MonoBehaviour, IGameFlow
     private PlayerInputReader _input;
     private IRunSeedProvider _seedProvider;
     private NetworkSession _session;
+    private RunEndSync _runEnd;
 
     [Inject]
     public void Construct(RunState runState, ISaveService saveService, PlayerInputReader input,
-        IRunSeedProvider seedProvider, NetworkSession session)
+        IRunSeedProvider seedProvider, NetworkSession session, RunEndSync runEnd)
     {
         _runState = runState;
         _saveService = saveService;
         _input = input;
         _seedProvider = seedProvider;
         _session = session;
+        _runEnd = runEnd;
     }
 
     private void Start()
@@ -39,6 +41,13 @@ public class GameManager : MonoBehaviour, IGameFlow
         if (gameOverPanel != null) gameOverPanel.SetActive(false);
         if (pausePanel != null) pausePanel.SetActive(false);
         if (victoryPanel != null) victoryPanel.SetActive(false); // Hide victory on start
+
+        _runEnd.Victory += OnTeamEscaped;
+    }
+
+    private void OnDestroy()
+    {
+        if (_runEnd != null) _runEnd.Victory -= OnTeamEscaped;
     }
 
     private void Update()
@@ -55,6 +64,9 @@ public class GameManager : MonoBehaviour, IGameFlow
                 else PauseGame();
             }
         }
+
+        // Every frame, because someone may join or leave while the menu is open
+        if (isPaused && !isRunOver) ApplyPauseTimeScale();
     }
 
     public void ReachExit()
@@ -72,8 +84,26 @@ public class GameManager : MonoBehaviour, IGameFlow
         else _saveService.Save(_runState);
     }
 
-    // Called when floor 0 is reached
+    // Called on the host when floor 0 is reached
     private void Victory()
+    {
+        ShowVictory();
+        _runEnd.AnnounceVictory();
+
+        // Game completed: clear the save (next run starts at floor 100)
+        _runState.StartNewRun(_seedProvider.NextRunSeed());
+        _saveService.Clear();
+    }
+
+    // Called on clients; the run and its save belong to the host
+    private void OnTeamEscaped()
+    {
+        if (isRunOver) return;
+        isRunOver = true;
+        ShowVictory();
+    }
+
+    private void ShowVictory()
     {
         Time.timeScale = 0f; // Freeze the game (enemies stop)
         if (victoryPanel != null) victoryPanel.SetActive(true); // Show the victory screen
@@ -81,24 +111,26 @@ public class GameManager : MonoBehaviour, IGameFlow
         // Unlock the cursor
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
-
-        // Game completed: clear the save (next run starts at floor 100)
-        _runState.StartNewRun(_seedProvider.NextRunSeed());
-        _saveService.Clear();
     }
 
     public void PauseGame()
     {
         isPaused = true;
-        Time.timeScale = 0f;
+        _input.IsBlocked = true;
+        ApplyPauseTimeScale();
         if (pausePanel != null) pausePanel.SetActive(true);
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
     }
 
+    // Time only stops when playing alone. In co-op a stopped host would also stop seeing the others move,
+    // and would then refuse to open chests for them because they seem to be far away.
+    private void ApplyPauseTimeScale() => Time.timeScale = _session.IsAlone ? 0f : 1f;
+
     public void ResumeGame()
     {
         isPaused = false;
+        _input.IsBlocked = false;
         Time.timeScale = 1f;
         if (pausePanel != null) pausePanel.SetActive(false);
         Cursor.lockState = CursorLockMode.Locked;
